@@ -502,6 +502,8 @@ export interface Balance {
   shopRareWeight: number;
   /** The day the board's first offer comes (then every `shopRefreshDays`). */
   shopFirstTurn: number;
+  /** First-game UI unlocks by issue number (CONCEPT.md §7.3). */
+  onboarding: { layout: number; team: number; hunt: number; investigations: number };
   /** How much stronger a card's benefits are at levels 1, 2, 3 of the collection (its drawbacks stay). */
   cardLevelPower: number[];
   /** How often each rarity comes up in the draft and in packs. */

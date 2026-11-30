@@ -17,6 +17,8 @@ export interface SaveData<D> {
   drafts: [number, D][];
   /** The tutorial mission's progress (CONCEPT.md §7.3 «Обучение»); null in an ordinary game. */
   tutorial: TutorialProgress | null;
+  /** Whether this is the first game with controls introduced over several days. */
+  onboarding?: boolean;
 }
 
 /** Returns the saved game, or null when there is none or it does not fit the current content. */
@@ -101,7 +103,13 @@ export function loadSave<D>(c: Content): SaveData<D> | null {
     if (s.twist && !c.twists.some((x) => x.id === s.twist!.id)) s.twist = null;
     // Upgrades removed from the content (e.g. the extra front page) are dropped.
     s.upgrades = s.upgrades.filter((id) => c.upgrades.some((u) => u.id === id));
-    return { state: s, report: data.report ?? null, drafts: Array.isArray(data.drafts) ? data.drafts : [], tutorial: data.tutorial && typeof data.tutorial.step === 'number' ? data.tutorial : null };
+    return {
+      state: s,
+      report: data.report ?? null,
+      drafts: Array.isArray(data.drafts) ? data.drafts : [],
+      tutorial: data.tutorial && typeof data.tutorial.step === 'number' ? data.tutorial : null,
+      onboarding: data.onboarding === true,
+    };
   } catch {
     return null;
   }

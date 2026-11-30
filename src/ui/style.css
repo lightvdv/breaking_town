@@ -8164,3 +8164,22 @@ button.camp-ties {
     grid-column: 1 / -1;
   }
 }
+
+/* First issue and controls introduced over the following days (CONCEPT.md §7.3). */
+.hud-team[hidden],
+.tab-bar .tab[hidden],
+.layout-locked .zone-out,
+.layout-locked .zone-empty,
+.layout-locked .zone-target,
+.investigations-locked :is(.dig-btn, .dig-toggle, .dig-menu, .defender-dig, .cash-open),
+.first-issue :is(.resources, .hud-goal, .issue-events, .issue .notice, .paper-close, .masthead .stamp-box, .today-line, .paper .letters, .zone-1, .zone-0, .news-tools, .boost-line) {
+  display: none;
+}
+
+.first-issue .paper-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.first-issue .zone-2 {
+  grid-column: 1 / -1;
+}

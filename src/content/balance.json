@@ -21,6 +21,7 @@
   "shopRequestTrustStep": 2,
   "shopRefreshDays": 4,
   "shopFirstTurn": 2,
+  "onboarding": { "layout": 2, "team": 3, "hunt": 4, "investigations": 5 },
   "shopRareWeight": 0.35,
   "cardLevelPower": [1, 1.5, 2],
   "rarityWeight": { "common": 1, "rare": 0.45, "legendary": 0.18 },

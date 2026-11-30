@@ -135,7 +135,7 @@ import { h, pct, svg } from './dom';
 import { loadSave, writeSave } from './save';
 import { loadSettings, saveSettings } from './settings';
 import { playIntro } from './intro';
-import { currentStep, issueFlags, skipStep, skipTutorial, tipFor, stepTargets, stepShades, stepGlow, tutorialDifficulty, tutorialLength, tutorialSteps, withTutorial, type TutorialProgress, type TutorialView } from './tutorial';
+import { currentStep, issueFlags, skipStep, skipTutorial, tipFor, stepTargets, stepShades, stepGlow, tutorialSteps, withTutorial, type TutorialProgress, type TutorialView } from './tutorial';
 import { recordOf, starLine, submitRecord } from './records';
 import { collectable, levelCost, levelUp, loadCollection, MAX_LEVEL, openPack, packs, rarityNames, rewardFor, saveCollection, tagNames, type Collection, type PackResult } from './collection';
 import { campaignStars, loadCampaign, newCampaign, PASSES, passNames, passState, saveCampaign, townStars, townState, winTown, type Campaign } from './campaign';
@@ -200,7 +200,6 @@ type Modal =
   | 'settings'
   | 'about'
   | 'newgame'
-  | 'tutorial'
   | 'office'
   | 'campaignNew'
   | 'carry'
@@ -330,6 +329,20 @@ export function mountApp(root: HTMLElement, base: Content): void {
   let newRecord = false;
   /** The tutorial mission's progress (CONCEPT.md §7.3 «Обучение»); null in an ordinary game. */
   let tutorial: TutorialProgress | null = saved?.tutorial ?? null;
+  const hasPlayed = () => settings.firstIssuePrinted || settings.tutorialDone || settings.notesSeen.includes('first_day') || hasGame;
+  let onboarding = saved?.onboarding === true;
+  const startsOnboarding = () => !settings.showAllControls && !hasPlayed() && (campaign?.reached ?? 0) === 0;
+  const openingDays = () => onboarding && !settings.showAllControls && !tutorial && !titleOpen && !state.outcome;
+  const unlocked = (day: number) => !openingDays() || state.turn >= day;
+  const firstIssue = () => !unlocked(c.balance.onboarding.layout);
+  const firstIssueDay = () => openingDays() && state.turn === 1;
+  const modalUnlocked = (m: Modal) => {
+    if (m === 'team') return unlocked(c.balance.onboarding.team);
+    if (m === 'shop') return unlocked(c.balance.shopFirstTurn);
+    if (m === 'cash' || m === 'dig') return unlocked(c.balance.onboarding.investigations);
+    if (m === 'city' || m === 'readers' || m === 'reputation' || m === 'population') return !firstIssueDay();
+    return true;
+  };
   let error = '';
   let busy = false;
   /** The day the board's offer window opened by itself (once per offer, CONCEPT.md §3.5в). */
@@ -660,7 +673,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     const finds = [...state.lastFinds];
     searching = true;
     // «Быстрый поиск» in the settings shows every find at once.
-    skipSearch = settings.fastSearch;
+    skipSearch = settings.fastSearch || firstIssueDay();
     issueOpen = true;
     exposuresSeen = false;
     reconcileSeen = false;
@@ -692,10 +705,9 @@ export function mountApp(root: HTMLElement, base: Content): void {
     }
     searching = false;
     busy = false;
-    // The board's new offer opens by itself the day it comes;
-    // not during the tutorial, where a window popping up over the step only gets in the way.
+    // Introducing the cards gets an inline note. Later offers open the usual window.
     const offerNew = state.shopOffer.length && !state.shopPicks;
-    if (offerNew && shopAutoTurn !== state.turn && !modal && !state.outcome && !tutorialStep()) {
+    if (offerNew && shopAutoTurn !== state.turn && !modal && !state.outcome && !tutorialStep() && !(openingDays() && state.turn === c.balance.shopFirstTurn)) {
       shopAutoTurn = state.turn;
       openModal('shop');
     }
@@ -790,6 +802,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
   };
 
   function openModal(m: Modal, anchor?: string): void {
+    if (!modalUnlocked(m)) return;
     if (m && m !== modal) track('window_open', { window: m, in_game: !titleOpen && hasGame });
     modal = m;
     render();
@@ -848,21 +861,20 @@ export function mountApp(root: HTMLElement, base: Content): void {
     }),
   );
 
-  const newGame = (seed = randomSeed(), mode: GameMode = 'destroy', town: string | null = null, tutorialGame = false) => {
+  const newGame = (seed = randomSeed(), mode: GameMode = 'destroy', town: string | null = null) => {
+    onboarding = startsOnboarding();
     hasGame = true;
-    // A campaign town keeps the campaign's difficulty and starts with the reporter brought along;
-    // the tutorial is an easy short game of its own (CONCEPT.md §7.3 «Обучение»).
+    // A campaign town keeps its difficulty and starts with the reporter brought along.
     // A free game (CONCEPT.md §9.5) is a town the player composed, at the chosen difficulty.
     const campaignTown = !!town && !!campaign && !isGeneratedTown(town);
-    const difficulty = tutorialGame ? tutorialDifficulty : campaignTown ? campaignLevel : settings.difficulty;
-    const length: GameLength = tutorialGame ? tutorialLength : 'full';
-    c = contentFor(difficulty, mode, town, length, tutorialGame);
+    const difficulty = campaignTown ? campaignLevel : settings.difficulty;
+    c = contentFor(difficulty, mode, town);
     reporterBar.c = c;
     // The draft deals only cards of the player's collection, at their levels (CONCEPT.md §3.5б).
     collection = loadCollection(base);
-    state = createGame(c, seed, mode, difficulty, { ...(town ? { town, ...(campaignTown && campaign?.carry ? { reporters: [campaign.carry] } : {}) } : {}), length, collection: { ...collection.cards } });
+    state = createGame(c, seed, mode, difficulty, { ...(town ? { town, ...(campaignTown && campaign?.carry ? { reporters: [campaign.carry] } : {}) } : {}), collection: { ...collection.cards } });
     lastReward = 0;
-    tutorial = tutorialGame ? { step: 0, flags: [] } : null;
+    tutorial = null;
     newRecord = false;
     drafts = new Map();
     report = null;
@@ -924,6 +936,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
   const endTurn = () => {
     const decision = currentDecision();
     const hand = state.hand;
+    const showFirstMorning = firstIssueDay();
     try {
       report = playTurn(state, c, decision);
       sound.play('press');
@@ -931,9 +944,9 @@ export function mountApp(root: HTMLElement, base: Content): void {
       trackTurn(state, c, gameKind(), decision, report);
       // The tutorial's steps that are done by printing (CONCEPT.md §7.3 «Обучение»).
       if (tutorial) tutorial.flags = [...new Set([...tutorial.flags, ...issueFlags(hand, c, decision, report)])];
-      // The first-day note has done its job once an ordinary issue went to press.
-      if (!tutorial && !settings.notesSeen.includes('first_day')) {
-        settings.notesSeen = [...settings.notesSeen, 'first_day'];
+      if (!settings.firstIssuePrinted) {
+        settings.firstIssuePrinted = true;
+        settings.introSeen = true;
         saveSettings(settings);
       }
       if (tutorial && state.outcome && !settings.tutorialDone) {
@@ -968,9 +981,9 @@ export function mountApp(root: HTMLElement, base: Content): void {
       // player; then reporters look for the next stories.
       const r = report;
       void (async () => {
-        if (scene && !settings.skipCutscenes) {
-          await playMorning(r);
-          if (r.highlights.length) await playCutscene(r.highlights);
+        if (scene && (showFirstMorning || !settings.skipCutscenes)) {
+          await playMorning(r, showFirstMorning);
+          if (!settings.skipCutscenes && r.highlights.length) await playCutscene(r.highlights);
         }
         await showSummary(r);
         if (state.outcome) {
@@ -1077,12 +1090,12 @@ export function mountApp(root: HTMLElement, base: Content): void {
   const mainStory = (r: TurnReport) => [...r.publications].sort((a, b) => b.placement - a.placement || b.believed - a.believed)[0];
 
   /** The morning after the issue (CONCEPT.md §7.3): the camera flies to where the main story hit. */
-  async function playMorning(r: TurnReport): Promise<void> {
+  async function playMorning(r: TurnReport, firstMorning: boolean): Promise<void> {
     const main = mainStory(r);
     cutsceneCaption.className = 'cutscene-caption kind-morning';
     cutsceneCaption.replaceChildren(
       h('span', { class: 'cutscene-kicker' }, tr('Утро · выпуск № {0} · {1}', r.turn, issueLevelLabels[r.issue.level].toLowerCase())),
-      h('b', {}, main ? main.title : tr('Газета не вышла')),
+      h('b', {}, main ? (firstMorning ? tr('После вашей статьи «{0}»', main.title) : main.title) : tr('Газета не вышла')),
     );
     cutsceneCaption.hidden = false;
     cutscene.hidden = false;
@@ -1471,6 +1484,10 @@ export function mountApp(root: HTMLElement, base: Content): void {
 
   /** Top panel: three resources with icons (CONCEPT.md §7.3, §10.3); everything else lives in the debug menu. */
   function renderHud(): void {
+    hudTeam.hidden = tabTeam.hidden = !modalUnlocked('team');
+    hudShop.hidden = tabCards.hidden = !modalUnlocked('shop');
+    tabSummary.hidden = !modalUnlocked('readers');
+    tabCash.hidden = !modalUnlocked('cash');
     const trust = averageTrust(state, c);
     const r = report;
     const fc = currentForecast();
@@ -1941,43 +1958,28 @@ export function mountApp(root: HTMLElement, base: Content): void {
     spotFrame = requestAnimationFrame(drawShade);
   }
 
-  /** The sticker over the paper: the tutorial's step; an ordinary game shows no notes (CONCEPT.md §7.3). */
-  /** The first day of a player's first ordinary game gets one short note on what to do (CONCEPT.md §7.3). */
   function firstDayNote(): boolean {
-    return !tutorial && hasGame && !titleOpen && !state.outcome && state.turn <= 1 && issueOpen && !searching && !settings.notesSeen.includes('first_day');
+    return firstIssueDay() && issueOpen && !searching;
   }
 
   function renderGuide(): void {
     if (tutorial) return renderTutorial();
-    guideNote.classList.remove('tutorial-note');
-    guideNote.hidden = !firstDayNote();
-    if (guideNote.hidden) return;
-    guideNote.classList.add('tutorial-note');
-    guideNote.classList.remove('folded');
-    guideNote.replaceChildren(
-      h(
-        'div',
-        { class: 'guide-text' },
-        h('b', { class: 'guide-title' }, tr('Ваш первый номер')),
-        tr('Новости дня уже в газете, главная — на первой полосе. Можно поменять их местами или подать страшнее («Подача»). Затем — «В печать». Цель — вверху экрана.'),
-      ),
-      h(
-        'div',
-        { class: 'guide-buttons' },
-        h(
-          'button',
-          {
-            class: 'guide-skip ghost',
-            onclick: () => {
-              settings.notesSeen = [...settings.notesSeen, 'first_day'];
-              saveSettings(settings);
-              render();
-            },
-          },
-          tr('Понятно'),
-        ),
-      ),
-    );
+    const b = c.balance;
+    const day = state.turn;
+    const notes = openingDays() && issueOpen && !searching
+      ? [
+          day === 1 ? tr('Главная новость уже на первой полосе. Выберите подачу и нажмите «В печать».') : '',
+          day === b.onboarding.layout ? tr('Теперь можно переставлять новости, снимать их с полосы и выбирать любую подачу.') : '',
+          day === b.shopFirstTurn ? tr('В «Картах» совет предлагает улучшения для газеты.') : '',
+          day === b.onboarding.team ? tr('В «Редакции» можно нанимать репортёров и отправлять их за новостями на нужную тему.') : '',
+          day === b.onboarding.hunt ? tr('Начните травлю кнопкой «Травить» у новости о месте работы.') : '',
+          day === b.onboarding.investigations ? tr('Теперь можно копать компромат и применять грязные приёмы.') : '',
+          day === b.conflictStartTurn ? tr('Теперь газета может разжигать конфликты между группами горожан.') : '',
+        ].filter(Boolean)
+      : [];
+    guideNote.classList.remove('tutorial-note', 'folded');
+    guideNote.hidden = notes.length === 0;
+    guideNote.replaceChildren(...notes.map((note) => h('div', { class: 'guide-text' }, note)));
   }
 
   /** The mayor's reconciliation notice, next to the exposure notice (CONCEPT.md §5.5). */
@@ -2352,7 +2354,9 @@ export function mountApp(root: HTMLElement, base: Content): void {
     const sourceLabel = { event: tr('событие'), fact: tr('факт'), rumor: tr('слух'), investigation: tr('компромат на группу «{0}»', target), offer: tr('документы от анонима') }[tpl.source];
     // Truth menu next to the headline (CONCEPT.md §7.3); the place is changed by dragging or by a tap
     // on the story and then on a place in the paper.
-    const menuOpen = truthMenuFor === card.uid;
+    const showFraming = !firstIssueDay() || where === 2;
+    const framingLabel = (dist: number) => firstIssueDay() ? (dist === 0 ? tr('Как есть') : tr('Приукрасить')) : toneOf(card, dist);
+    const menuOpen = showFraming && truthMenuFor === card.uid;
     const menuItem = (current: boolean, disabled: boolean, choose: () => void, ...content: (Node | string)[]) =>
       h(
         'button',
@@ -2418,7 +2422,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
       {
         class: `truth-chip ${d.distortion < 0 && card.conflict ? 'calm' : `t${p.truth}`}${menuOpen ? ' on' : ''}`,
         'data-tut': 'framing',
-        title: tr('{0} ({1}) — изменить подачу', toneOf(card, d.distortion), truthLabels[p.truth].toLowerCase()),
+        title: tr('{0} ({1}) — изменить подачу', framingLabel(d.distortion), truthLabels[p.truth].toLowerCase()),
         'aria-haspopup': 'menu',
         'aria-expanded': String(menuOpen),
         disabled: busy,
@@ -2430,7 +2434,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
       },
       h('span', { class: 'chip-prefix' }, tr('Подача:')),
       d.distortion < 0 && card.conflict ? calmIcon() : truthIcon(p.truth),
-      h('span', { class: 'chip-label' }, toneOf(card, d.distortion)),
+      h('span', { class: 'chip-label' }, framingLabel(d.distortion)),
       h('span', { class: 'chip-arrow' }, '▾'),
     );
     // "✕" takes a story out of the issue; in the tray "↩" brings it back as a brief.
@@ -2473,7 +2477,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
         h(
           'span',
           { class: 'opt' },
-          h('span', { class: 'opt-head' }, h('b', {}, toneOf(card, dist)), h('small', {}, blockedHint ?? stats)),
+          h('span', { class: 'opt-head' }, h('b', {}, framingLabel(dist)), h('small', {}, blockedHint ?? stats)),
           h('span', { class: 'opt-title' }, `${quoted(preview.title)}`),
           effectLine(preview, huntBase, scale.get(dist)),
         ),
@@ -2485,12 +2489,12 @@ export function mountApp(root: HTMLElement, base: Content): void {
     const steps: number[] = [];
     for (let dist = minDistortion(card); dist <= maxDistortion(card); dist++) steps.push(dist);
     // The strongest choice for the goal first: blown up when attacking the town, calmed when defending it.
-    if (state.mode === 'destroy') steps.reverse();
+    const options = firstIssueDay() ? steps.filter((dist) => dist === 0 || dist === 1) : state.mode === 'destroy' ? steps.reverse() : steps;
     const truthMenu = menuOpen
       ? h(
           'div',
           { class: 'place-menu truth-menu', role: 'menu' },
-          ...steps.map((dist) => {
+          ...options.map((dist) => {
             // Only one sensation per issue: a second one cannot be blown up.
             const blocked = d.publish && dist > 0 && effectiveTier(card, dist) === 3 && card.tier < 3 && sensationTaken(card);
             const icon = dist < 0 && card.conflict ? calmIcon() : truthIcon(cardTruth(card, dist));
@@ -2565,7 +2569,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
         h(
           'div',
           { class: 'head-tools' },
-          truthButton,
+          showFraming ? truthButton : null,
           huntChip(card, p.effect),
           where !== 'out' ? helpChip(p.effect) : null,
           pencil !== null ? h('span', { class: 'pencil-note', title: tr('Риск разоблачения {0}%', Math.round(p.exposureRisk * 100)) }, riskNotes[pencil]) : null,
@@ -2574,7 +2578,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
           where !== 'out' && p.truth > 0 && tutorial && tutorialStep()?.def.id === 'streak'
             ? h('span', { class: 'untrue-tag' }, p.truth > 1 ? tr('Это ложь — серия «Без лжи» сорвётся. Уберите:') : tr('Это слух — серия «Без лжи» сорвётся. Уберите:'))
             : null,
-          outButton,
+          firstIssue() ? null : outButton,
         ),
         h('h3', { class: 'headline' }, p.title, ' ', tierLabel),
         where === 'out' ? null : boostLine(card, tpl, p),
@@ -2650,7 +2654,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
    * story about a workplace, «🎯 Травля · +40%» on a story about the target.
    */
   function huntChip(card: CardInstance, effect: CardEffect | null): HTMLElement | null {
-    if (card.building === undefined) return null;
+    if (!unlocked(c.balance.onboarding.hunt) || card.building === undefined) return null;
     const x = state.buildings[card.building];
     if (!x) return null;
     const name = buildingName(state, c, card.building).toLowerCase();
@@ -2843,7 +2847,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
    */
   function startDrag(e: PointerEvent, card: CardInstance, el: HTMLElement): void {
     const t = e.target as Element;
-    if (busy || e.button !== 0 || t.closest('button, .news-info, .place-menu')) return;
+    if (firstIssue() || busy || e.button !== 0 || t.closest('button, .news-info, .place-menu')) return;
     const touch = e.pointerType !== 'mouse';
     let ghost: HTMLElement | null = null;
     let over: HTMLElement | null = null;
@@ -3013,7 +3017,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
       const here = ordered.filter((card) => whereOf(card) === key);
       // Phones tap, wide screens drag or tap (CONCEPT.md §7.3).
       const spare = ordered.some((card) => whereOf(card) === 'out');
-      const hire = key !== 'out' && !spare && !searching && freeSeats(state, c) > 0 && !state.outcome;
+      const hire = modalUnlocked('team') && key !== 'out' && !spare && !searching && freeSeats(state, c) > 0 && !state.outcome;
       zones[key].empty.hidden = here.length > 0 || key === 'out' || (!spare && !hire && !searching);
       zones[key].empty.classList.toggle('hire', hire);
       zones[key].empty.textContent = hire
@@ -3039,7 +3043,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
             if (!isPhone()) startDrag(e, card, self);
           });
           el.addEventListener('click', (e) => {
-            if (!isPhone() || busy || (e.target as Element).closest('button, .news-info, .place-menu')) return;
+            if (firstIssue() || !isPhone() || busy || (e.target as Element).closest('button, .news-info, .place-menu')) return;
             const closed = menuClosedFor === card.uid;
             menuClosedFor = null;
             if (closed) return;
@@ -3049,7 +3053,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
           });
           // From the keyboard: Enter picks the story, then Tab to a place and Enter moves it.
           el.addEventListener('keydown', (e) => {
-            if (e.target !== self || (e.key !== 'Enter' && e.key !== ' ') || busy) return;
+            if (firstIssue() || e.target !== self || (e.key !== 'Enter' && e.key !== ' ') || busy) return;
             e.preventDefault();
             pick(selected === card.uid ? null : card.uid);
           });
@@ -4053,7 +4057,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
       const staff = state.residents.filter((r) => r.status === 'active' && r.job === x.id).length;
       const status = !x.open ? tr('закрыто') : stain >= 0.4 ? tr('на грани') : stain >= 0.15 ? tr('теряет людей') : tr('работает');
       const action =
-        state.outcome || !x.open
+        state.outcome || !x.open || !unlocked(c.balance.onboarding.hunt)
           ? null
           : x.id === target
             ? h('button', { class: 'ghost', onclick: actNow(() => endHunt(state)) }, tr('Прекратить'))
@@ -4571,14 +4575,13 @@ export function mountApp(root: HTMLElement, base: Content): void {
       settings: tr('Настройки'),
       about: tr('Об игре'),
       newgame: tr('Свободная игра'),
-      tutorial: tr('Обучение'),
       office: tr('Карты · Кабинет редактора'),
       campaignNew: tr('Новая кампания'),
       carry: tr('Кто поедет дальше'),
       feedback: tr('Оставить отзыв'),
     };
     const body =
-      modal === 'report' ? reportContent() : modal === 'debug' ? debugContent() : modal === 'city' ? cityContent() : modal === 'population' ? populationContent() : modal === 'readers' ? readersContent() : modal === 'reputation' ? reputationContent() : modal === 'dig' ? digContent() : modal === 'pause' ? pauseContent() : modal === 'howto' ? howtoContent() : modal === 'settings' ? settingsContent() : modal === 'about' ? aboutContent() : modal === 'newgame' ? newGameContent() : modal === 'tutorial' ? tutorialStartContent() : modal === 'office' ? officeContent() : modal === 'campaignNew' ? campaignNewContent() : modal === 'carry' ? carryContent() : modal === 'team' ? teamContent() : modal === 'cash' ? cashContent() : modal === 'feedback' ? feedbackContent() : shopContent();
+      modal === 'report' ? reportContent() : modal === 'debug' ? debugContent() : modal === 'city' ? cityContent() : modal === 'population' ? populationContent() : modal === 'readers' ? readersContent() : modal === 'reputation' ? reputationContent() : modal === 'dig' ? digContent() : modal === 'pause' ? pauseContent() : modal === 'howto' ? howtoContent() : modal === 'settings' ? settingsContent() : modal === 'about' ? aboutContent() : modal === 'newgame' ? newGameContent() : modal === 'office' ? officeContent() : modal === 'campaignNew' ? campaignNewContent() : modal === 'carry' ? carryContent() : modal === 'team' ? teamContent() : modal === 'cash' ? cashContent() : modal === 'feedback' ? feedbackContent() : shopContent();
     const scroll = modalLayer.querySelector('.modal-body')?.scrollTop ?? 0;
     // «Сводка» (CONCEPT.md §7.3): one window, its tabs in a column on the left of the content.
     const tab = SUMMARY_TABS.find((t) => t.id === modal);
@@ -4600,7 +4603,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     return h(
       'div',
       { class: 'summary-tabs', role: 'tablist' },
-      ...SUMMARY_TABS.map((t) =>
+      ...SUMMARY_TABS.filter((t) => modalUnlocked(t.id)).map((t) =>
         h(
           'button',
           { class: `summary-tab${t.id === on ? ' on' : ''}`, role: 'tab', title: t.name, 'aria-selected': String(t.id === on), onclick: () => openModal(t.id) },
@@ -4701,6 +4704,9 @@ export function mountApp(root: HTMLElement, base: Content): void {
         drafts.set(tip.uid, { publish: true, placement: 0, distortion: 0 });
       }
     }
+    root.classList.toggle('first-issue', firstIssueDay());
+    root.classList.toggle('layout-locked', firstIssue());
+    root.classList.toggle('investigations-locked', !modalUnlocked('dig'));
     layOutIssue();
     fitSensations();
     // The publish button bumps once when a change raises or lowers the issue level.
@@ -4814,7 +4820,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     modal = null;
     titleOpen = false;
     render();
-    if (!settings.introSeen) await watchIntro();
+    if (!settings.introSeen && !startsOnboarding()) await watchIntro();
     scene?.stopTour();
     newGame(randomSeed(), campaign.side, t.id);
   }
@@ -5143,20 +5149,14 @@ export function mountApp(root: HTMLElement, base: Content): void {
                 h('small', {}, tr('{0} · день {1} из {2}', tutorial ? tr('Обучение') : state.town ? townOf(base, state.town).name : tr('Партия'), Math.min(state.turn, c.balance.turnLimit), c.balance.turnLimit)),
               )
             : null,
+          !hasPlayed() ? item(tr('Играть'), () => void startGame(), 'primary') : null,
           h(
             'button',
             { class: 'title-item', onclick: () => openCampaign() },
             h('span', {}, tr('Кампания')),
             campaign ? h('small', {}, `★ ${campaignStars(campaign)} · ${campaign.finished ? tr('пройдена') : tr('город {0} из {1}', campaign.reached + 1, base.towns.length)}`) : null,
           ),
-          // The tutorial mission first for a newcomer (CONCEPT.md §7.3 «Обучение»); a running game is not thrown away without asking.
-          h(
-            'button',
-            { class: `title-item${!settings.tutorialDone && !(hasGame && !state.outcome) ? ' primary' : ''}`, onclick: () => (hasGame && !state.outcome ? openModal('tutorial') : void startGame('destroy', undefined, true)) },
-            h('span', {}, tr('Обучение')),
-            settings.tutorialDone ? h('small', {}, tr('пройдено')) : null,
-          ),
-          item(tr('Свободная игра'), () => openModal('newgame'), hasGame && !state.outcome ? '' : settings.tutorialDone ? 'primary' : ''),
+          item(tr('Свободная игра'), () => openModal('newgame'), hasGame ? '' : hasPlayed() ? 'primary' : ''),
           // The collection between games (CONCEPT.md §3.5б).
           h(
             'button',
@@ -5193,16 +5193,16 @@ export function mountApp(root: HTMLElement, base: Content): void {
     void runSearch();
   }
 
-  /** Starts a new game; the opening story plays only before the player's very first game (CONCEPT.md §1.1). */
-  async function startGame(mode: GameMode = 'destroy', seed?: number, tutorialGame = false): Promise<void> {
+  /** Starts a free game in the chosen town. The first issue opens directly for new players. */
+  async function startGame(mode: GameMode = 'destroy'): Promise<void> {
     modal = null;
     titleOpen = false;
     // The town composed in the free game's window (CONCEPT.md §9.5); the map is new every time.
-    const town = tutorialGame ? null : choiceId(townChoice());
+    const town = choiceId(townChoice());
     render();
-    if (!settings.introSeen) await watchIntro();
+    if (!settings.introSeen && !startsOnboarding()) await watchIntro();
     scene?.stopTour();
-    newGame(seed, mode, town, tutorialGame);
+    newGame(randomSeed(), mode, town);
   }
 
   /** The opening story over the drifting city. */
@@ -5322,16 +5322,6 @@ export function mountApp(root: HTMLElement, base: Content): void {
     return parts.filter((x): x is HTMLElement => x !== null);
   }
 
-  /** The tutorial over a game in progress: it has its own settings, so only the warning and «Начать». */
-  function tutorialStartContent(): HTMLElement[] {
-    return [
-      h('p', {}, tr('Лёгкая короткая партия: игра шаг за шагом показывает, как нанимать репортёров, приукрашивать новости, копать компромат, стравливать горожан и травить завод. Нужная кнопка подсвечивается.')),
-      h('p', { class: 'bad' }, tr('Текущая партия будет потеряна.')),
-      h('button', { class: 'primary big', onclick: () => void startGame('destroy', undefined, true) }, tr('Начать обучение')),
-      h('button', { class: 'ghost', onclick: () => openModal(null) }, tr('← Назад')),
-    ];
-  }
-
   /** New game: the mode is chosen with a picture card (CONCEPT.md §8); a running game is lost. */
   function newGameContent(): HTMLElement[] {
     const choice = townChoice();
@@ -5407,7 +5397,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
   }
 
   function settingsContent(): HTMLElement[] {
-    const toggle = (label: string, hint: string, key: 'fastSearch' | 'skipCutscenes') =>
+    const toggle = (label: string, hint: string, key: 'fastSearch' | 'skipCutscenes' | 'showAllControls') =>
       h(
         'label',
         { class: 'setting' },
@@ -5417,6 +5407,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
           onchange: (e: Event) => {
             settings[key] = (e.target as HTMLInputElement).checked;
             saveSettings(settings);
+            if (key === 'showAllControls') render();
           },
         }),
         h('span', {}, h('b', {}, label), h('small', {}, hint)),
@@ -5461,6 +5452,8 @@ export function mountApp(root: HTMLElement, base: Content): void {
       h('h3', { class: 'section' }, tr('Анимации')),
       toggle(tr('Быстрый поиск'), tr('находки репортёров появляются сразу, без анимации'), 'fastSearch'),
       toggle(tr('Без роликов дня'), tr('не показывать драки, протесты и другие яркие события перед выпуском'), 'skipCutscenes'),
+      h('h3', { class: 'section' }, tr('Обучение')),
+      toggle(tr('Показывать всё сразу'), tr('открыть все элементы управления с первого дня'), 'showAllControls'),
       h('h3', { class: 'section' }, tr('Статистика')),
       h(
         'label',
@@ -5501,6 +5494,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     const goalText = stage ? tr('довести город до стадии «{0}»', stageBelow(b.winCityIndex)) : goalTitle(cc, townGoal).replace(/^./, (x) => x.toLowerCase());
     return [
       h('p', { class: 'howto-lead' }, tr('Вы — редактор газеты. Один ход — один день и один выпуск. Город читает вас, верит или не верит — и меняется.')),
+      h('p', {}, tr('В первой партии номер уже собран. Выберите подачу главной новости и нажмите «В печать». Остальные элементы управления открываются по дням. В настройках можно включить «Показывать всё сразу».')),
       block(
         'ui/city',
         tr('Цель: разрушить город'),
@@ -5575,7 +5569,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     // Nothing is written until the player has actually played a turn: the title screen's fresh city
     // must not turn into a «Продолжить» on the next visit.
     if (!hasGame || state.turn <= 1) return;
-    writeSave<Draft>({ state, report, drafts: [...drafts], tutorial });
+    writeSave<Draft>({ state, report, drafts: [...drafts], tutorial, onboarding });
   };
   /** Every change is saved shortly after it (renders come in bursts during animations). */
   function saveSoon(): void {
@@ -5592,6 +5586,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     issueOpen = false;
     render();
   } else {
+    onboarding = startsOnboarding();
     hasGame = true;
     busy = true;
     void runSearch();

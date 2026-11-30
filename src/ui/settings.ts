@@ -18,6 +18,8 @@ export interface Settings {
   hints: boolean;
   /** The tutorial mission was played to the end (the title screen stops offering it first). */
   tutorialDone: boolean;
+  firstIssuePrinted: boolean;
+  showAllControls: boolean;
   /** Notes already read: they are never shown again, in any game. */
   notesSeen: string[];
   /** The notes are unfolded; folded (the default) they are one line until opened. */
@@ -36,7 +38,7 @@ export interface Settings {
 }
 
 const KEY = `breaking-town-settings${STORAGE_SUFFIX}`;
-const defaults: Settings = { fastSearch: false, skipCutscenes: false, introSeen: false, difficulty: 'normal', hints: true, tutorialDone: false, notesSeen: [], guideOpen: false, tasksOpen: false, staffOpen: false, analytics: true, musicVolume: 0.6, sfxVolume: 0.8, town: null };
+const defaults: Settings = { fastSearch: false, skipCutscenes: false, introSeen: false, difficulty: 'normal', hints: true, tutorialDone: false, firstIssuePrinted: false, showAllControls: false, notesSeen: [], guideOpen: false, tasksOpen: false, staffOpen: false, analytics: true, musicVolume: 0.6, sfxVolume: 0.8, town: null };
 
 export function loadSettings(): Settings {
   try {

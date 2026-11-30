@@ -8183,3 +8183,14 @@ button.camp-ties {
 .first-issue .zone-2 {
   grid-column: 1 / -1;
 }
+
+.city-response-choices > button {
+  flex: 1 1 13rem;
+  text-align: left;
+}
+
+.city-response-choices small {
+  display: block;
+  margin-top: 3px;
+  line-height: 1.25;
+}

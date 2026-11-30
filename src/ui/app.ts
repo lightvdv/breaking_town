@@ -11,6 +11,12 @@ import {
   endHunt,
   isHuntStory,
   topicWatchOf,
+  answerCityResponse,
+  cityResponseEffects,
+  cityResponseOf,
+  cityResponseText,
+  cityResponseWatch,
+  leadStory,
   startHunt,
   crimePressure,
   policeLost,
@@ -533,6 +539,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
   // «Расследование готово» on the day the dirt comes in (CONCEPT.md §3.3а).
   const digNotice = h('section', { class: 'notice notice-dig', hidden: true, role: 'status' });
   const staffNotice = h('section', { class: 'notice notice-staff', hidden: true, role: 'status' });
+  const responseNotice = h('section', { class: 'notice notice-offer notice-city-response', hidden: true, 'aria-label': tr('Город отвечает') });
   const offerNotice = h('section', { class: 'notice notice-offer', hidden: true, role: 'status' });
   // Tasks of the game and the mid-game twist (CONCEPT.md §4.8, §4.9).
   const tasksNotice = h('section', { class: 'notice notice-tasks', hidden: true, role: 'status' });
@@ -547,7 +554,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     h('img', { src: `${assetBase}sprites/ui/readers.png`, alt: '', width: 16, height: 16 }),
     h('span', {}, tr('К выпуску')),
   );
-  const issue = h('div', { class: 'issue' }, h('div', { class: 'issue-panel' }, issueHead, issueEvents, guideNote, exposureNotice, digNotice, reconcileNotice, staffNotice, offerNotice, twistNotice, tasksNotice, huntNotice, defendNotice, paper));
+  const issue = h('div', { class: 'issue' }, h('div', { class: 'issue-panel' }, issueHead, issueEvents, guideNote, exposureNotice, digNotice, reconcileNotice, staffNotice, responseNotice, offerNotice, twistNotice, tasksNotice, huntNotice, defendNotice, paper));
   issue.addEventListener('click', (e) => {
     if (searching) skip();
     else if (e.target === issue || e.target === issue.firstElementChild) {
@@ -707,7 +714,8 @@ export function mountApp(root: HTMLElement, base: Content): void {
     busy = false;
     // Introducing the cards gets an inline note. Later offers open the usual window.
     const offerNew = state.shopOffer.length && !state.shopPicks;
-    if (offerNew && shopAutoTurn !== state.turn && !modal && !state.outcome && !tutorialStep() && !(openingDays() && state.turn === c.balance.shopFirstTurn)) {
+    const firstOffer = state.shopRefreshTurn === c.balance.shopFirstTurn + c.balance.shopRefreshDays;
+    if (offerNew && shopAutoTurn !== state.turn && !modal && !state.outcome && !tutorialStep() && !(openingDays() && firstOffer)) {
       shopAutoTurn = state.turn;
       openModal('shop');
     }
@@ -1087,11 +1095,10 @@ export function mountApp(root: HTMLElement, base: Content): void {
   }
 
   /** The issue's main story: the front page, else the most believed one. */
-  const mainStory = (r: TurnReport) => [...r.publications].sort((a, b) => b.placement - a.placement || b.believed - a.believed)[0];
 
   /** The morning after the issue (CONCEPT.md §7.3): the camera flies to where the main story hit. */
   async function playMorning(r: TurnReport, firstMorning: boolean): Promise<void> {
-    const main = mainStory(r);
+    const main = leadStory(r.publications);
     cutsceneCaption.className = 'cutscene-caption kind-morning';
     cutsceneCaption.replaceChildren(
       h('span', { class: 'cutscene-kicker' }, tr('Утро · выпуск № {0} · {1}', r.turn, issueLevelLabels[r.issue.level].toLowerCase())),
@@ -1135,6 +1142,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     const rest = stories.slice(1);
     const group = (title: string, ...body: (HTMLElement | null)[]) => h('section', { class: 'summary-group' }, h('h4', {}, title), ...body);
     const events: HTMLElement[] = [
+      ...(r.cityFollowup ? [h('li', {}, r.cityFollowup)] : []),
       ...r.highlights.map((x) => h('li', {}, x.title)),
       ...r.exposures.map((x) => h('li', { class: 'bad' }, tr('Разоблачили: «{0}»', x.title))),
       ...r.deals.broken.map((x) => h('li', { class: 'bad' }, tr('Сделка «{0}» сорвана', x))),
@@ -2150,6 +2158,44 @@ export function mountApp(root: HTMLElement, base: Content): void {
         ),
       ),
       ...lines.map((t) => h('p', { class: 'notice-note' }, t)),
+    );
+  }
+
+  function renderCityResponse(): void {
+    const responses = state.cityResponses;
+    const response = responses.current;
+    const promise = responses.promise;
+    const watch = cityResponseWatch(state, c);
+    responseNotice.hidden = !issueOpen || busy || searching || !!state.outcome || (!response && !promise && watch === 1);
+    if (responseNotice.hidden) return;
+    const effects = [
+      ...(promise ? [h('p', { class: 'notice-note' }, tr('Обещано продолжение: {0}. День {1}, первая полоса.', topicLabels[promise.topic], promise.due))] : []),
+      ...(watch !== 1 ? [h('p', { class: 'notice-note' }, tr('Фактчекеры следят за газетой до конца дня {0}. Риск разоблачения ×{1}.', responses.watchUntil, watch))] : []),
+    ];
+    if (!response) {
+      responseNotice.replaceChildren(...effects);
+      return;
+    }
+    const def = cityResponseOf(c, response.id);
+    const choose = (choice: 0 | 1) => () => {
+      answerCityResponse(state, c, choice);
+      forecastKey = '';
+      track('city_response', { response: def.id, choice, day: state.turn });
+      render();
+    };
+    responseNotice.replaceChildren(
+      h('div', { class: 'notice-head' }, h('b', {}, def.title)),
+      h('p', { class: 'notice-note' }, cityResponseText(state, c, response, def.text)),
+      h('div', { class: 'offer-buttons city-response-choices' },
+        ...([0, 1] as const).map((index) => {
+          const choice = def.choices[index];
+          return h('button', { onclick: choose(index) },
+            h('b', {}, choice.label),
+            h('small', {}, cityResponseEffects(c, choice).join(' · ')),
+          );
+        }),
+      ),
+      ...effects,
     );
   }
 
@@ -4728,6 +4774,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     renderDig();
     renderStaff();
     renderLetters();
+    renderCityResponse();
     renderOffer();
     renderTwist();
     renderTasks();
@@ -5495,6 +5542,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     return [
       h('p', { class: 'howto-lead' }, tr('Вы — редактор газеты. Один ход — один день и один выпуск. Город читает вас, верит или не верит — и меняется.')),
       h('p', {}, tr('В первой партии номер уже собран. Выберите подачу главной новости и нажмите «В печать». Остальные элементы управления открываются по дням. В настройках можно включить «Показывать всё сразу».')),
+      h('p', {}, tr('Со второго дня город иногда отвечает на главную новость. Над газетой появятся два варианта с последствиями. Ответ можно оставить без выбора. Если пообещали продолжение, завтра поставьте ту же тему на первую полосу.')),
       block(
         'ui/city',
         tr('Цель: разрушить город'),

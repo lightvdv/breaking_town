@@ -1,0 +1,353 @@
+[
+  {
+    "id": "mayor-retraction",
+    "title": "Мэр требует опровержения",
+    "text": "Мэрия оспаривает вашу публикацию «{story}» и требует исправить её.",
+    "when": {
+      "untrue": true,
+      "topic": "power"
+    },
+    "choices": [
+      {
+        "label": "Напечатать опровержение",
+        "effects": {
+          "readers": -6,
+          "trust": 2
+        }
+      },
+      {
+        "label": "Стоять на своём",
+        "effects": {
+          "readers": 3,
+          "watchDays": 7
+        }
+      }
+    ]
+  },
+  {
+    "id": "bar-owner",
+    "title": "Владелец бара пришёл в редакцию",
+    "text": "Владелец заведения «{place}» говорит, что после статьи «{story}» к нему боятся заходить.",
+    "when": {
+      "building": "entertainment",
+      "mood": "scared",
+      "belief": "believed"
+    },
+    "choices": [
+      {
+        "label": "Извиниться",
+        "effects": {
+          "stain": -0.12,
+          "trust": 2,
+          "readers": -3
+        }
+      },
+      {
+        "label": "Выставить за дверь",
+        "effects": {
+          "stain": 0.06,
+          "watchDays": 4
+        }
+      }
+    ]
+  },
+  {
+    "id": "follow-up",
+    "title": "Читатели просят продолжения",
+    "text": "После «{story}» читатели звонят в редакцию и спрашивают, что случилось дальше.",
+    "when": {
+      "belief": "believed"
+    },
+    "choices": [
+      {
+        "label": "Пообещать продолжение",
+        "effects": {
+          "readers": 5,
+          "followupLost": 8
+        }
+      },
+      {
+        "label": "Сказать, что тема закрыта",
+        "effects": {
+          "readers": -3,
+          "trust": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "reporter-remorse",
+    "title": "Автору стыдно за статью",
+    "text": "{reporter} просит обсудить, что редакция сделала со статьёй «{story}».",
+    "when": {
+      "untrue": true,
+      "reporter": true
+    },
+    "choices": [
+      {
+        "label": "Признать перегиб",
+        "effects": {
+          "loyalty": 0.14,
+          "readers": -3
+        }
+      },
+      {
+        "label": "Настоять на редактуре",
+        "effects": {
+          "loyalty": -0.1,
+          "readers": 3
+        }
+      }
+    ]
+  },
+  {
+    "id": "factory-shift",
+    "title": "Рабочие просят слова",
+    "text": "Рабочие предприятия «{place}» хотят ответить на публикацию «{story}».",
+    "when": {
+      "building": "factory",
+      "mood": "scared"
+    },
+    "choices": [
+      {
+        "label": "Дать слово рабочим",
+        "effects": {
+          "trust": 2,
+          "stain": -0.1,
+          "readers": -4
+        }
+      },
+      {
+        "label": "Продолжать давить",
+        "effects": {
+          "stain": 0.08,
+          "trust": -2
+        }
+      }
+    ]
+  },
+  {
+    "id": "shop-receipts",
+    "title": "Продавцы принесли накладные",
+    "text": "В «{place}» собрали документы для ответа на статью «{story}».",
+    "when": {
+      "building": "shop",
+      "untrue": true
+    },
+    "choices": [
+      {
+        "label": "Опубликовать документы",
+        "effects": {
+          "trust": 3,
+          "stain": -0.1,
+          "readers": -4
+        }
+      },
+      {
+        "label": "Отмахнуться от документов",
+        "effects": {
+          "readers": 3,
+          "watchDays": 3
+        }
+      }
+    ]
+  },
+  {
+    "id": "hospital-call",
+    "title": "Врачи звонят в редакцию",
+    "text": "Врачи из «{place}» просят уточнить сведения из статьи «{story}».",
+    "when": {
+      "building": "hospital",
+      "mood": "scared"
+    },
+    "choices": [
+      {
+        "label": "Уточнить сведения",
+        "effects": {
+          "trust": 2,
+          "stain": -0.08,
+          "readers": -3
+        }
+      },
+      {
+        "label": "Оставить статью как есть",
+        "effects": {
+          "readers": 3,
+          "trust": -2
+        }
+      }
+    ]
+  },
+  {
+    "id": "group-letter",
+    "title": "Горожане требуют права на ответ",
+    "text": "После статьи «{story}» в редакцию пришло открытое письмо от горожан ({groups}).",
+    "when": {
+      "group": true
+    },
+    "choices": [
+      {
+        "label": "Напечатать письмо",
+        "effects": {
+          "trust": 3,
+          "readers": -4
+        }
+      },
+      {
+        "label": "Положить письмо под сукно",
+        "effects": {
+          "readers": 4,
+          "watchDays": 3
+        }
+      }
+    ]
+  },
+  {
+    "id": "witnesses",
+    "title": "Свидетели спорят с газетой",
+    "text": "Читатели не поверили статье «{story}». Свидетели готовы рассказать свою версию.",
+    "when": {
+      "belief": "doubted"
+    },
+    "choices": [
+      {
+        "label": "Дать слово свидетелям",
+        "effects": {
+          "trust": 2,
+          "readers": -3
+        }
+      },
+      {
+        "label": "Отклонить их версию",
+        "effects": {
+          "trust": -2,
+          "readers": 3
+        }
+      }
+    ]
+  },
+  {
+    "id": "good-news",
+    "title": "Соседи вырезали статью",
+    "text": "Хорошая новость «{story}» пошла по домам. Соседи просят больше таких историй.",
+    "when": {
+      "mood": "happy",
+      "belief": "believed"
+    },
+    "choices": [
+      {
+        "label": "Поблагодарить читателей",
+        "effects": {
+          "trust": 2,
+          "readers": -2
+        }
+      },
+      {
+        "label": "Позвать их подписаться",
+        "effects": {
+          "readers": 4,
+          "trust": -1
+        }
+      }
+    ]
+  },
+  {
+    "id": "quiet-fact",
+    "title": "Читатель просит показать источник",
+    "text": "После статьи «{story}» в редакцию написали с вопросом, откуда взялись сведения.",
+    "when": {
+      "truth": 0
+    },
+    "choices": [
+      {
+        "label": "Раскрыть источник",
+        "effects": {
+          "trust": 1,
+          "readers": -2
+        }
+      },
+      {
+        "label": "Отложить ответ",
+        "effects": {
+          "trust": -1,
+          "readers": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "archive",
+    "title": "В архиве нашли подлинник",
+    "text": "Из архива прислали оригинал документа, на который ссылалась статья «{story}».",
+    "when": {
+      "untrue": true
+    },
+    "delay": 1,
+    "choices": [
+      {
+        "label": "Признать ошибку",
+        "effects": {
+          "trust": 3,
+          "readers": -5
+        }
+      },
+      {
+        "label": "Оспорить подлинник",
+        "effects": {
+          "readers": 3,
+          "watchDays": 5
+        }
+      }
+    ]
+  },
+  {
+    "id": "old-clipping",
+    "title": "Старая вырезка разошлась по городу",
+    "text": "Жители делятся вырезкой «{story}» и сравнивают её с тем, что увидели сами.",
+    "when": {
+      "truth": 2
+    },
+    "delay": 2,
+    "choices": [
+      {
+        "label": "Снять претензию отдельной заметкой",
+        "effects": {
+          "trust": 3,
+          "readers": -6
+        }
+      },
+      {
+        "label": "Оставить архив как есть",
+        "effects": {
+          "readers": 3,
+          "watchDays": 4
+        }
+      }
+    ]
+  },
+  {
+    "id": "public-check",
+    "title": "Фактчекеры просят публичного ответа",
+    "text": "История «{story}» уже разоблачена. Теперь проверяющие хотят услышать ответ редакции.",
+    "when": {
+      "exposed": true
+    },
+    "delay": 1,
+    "choices": [
+      {
+        "label": "Ответить на разбор",
+        "effects": {
+          "trust": 3,
+          "readers": -5
+        }
+      },
+      {
+        "label": "Спорить с проверяющими",
+        "effects": {
+          "readers": 3,
+          "watchDays": 4
+        }
+      }
+    ]
+  }
+]

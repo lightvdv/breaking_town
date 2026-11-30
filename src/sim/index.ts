@@ -27,3 +27,5 @@ export { bribeMul, cashActive, cashBlock, cashCooldown, cashCost, cashMoves, cas
 export { goalOf, goalProgress, type GoalProgress } from './goals';
 export { choiceId, composeTown, generateTown, isGeneratedTown, parseChoice, powerMul, randomChoice, townPower, GEN_PREFIX } from './townGen';
 export { defenderOf, isDefending, personOf } from './resistance';
+
+export { answerCityResponse, cityResponseEffects, cityResponseOf, cityResponseText, cityResponseWatch, leadStory } from './cityResponses';

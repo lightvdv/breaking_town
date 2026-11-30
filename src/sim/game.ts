@@ -1,4 +1,5 @@
 import { tr } from '../i18n';
+import { advanceCityResponses, leadStory, settleCityResponsePromise } from './cityResponses';
 import { goalOf, goalProgress, updateGoal } from './goals';
 import { crimeEvents, crimeResponse, heatCrime } from './crime';
 import { pressHunt, settleHunt } from './hunt';
@@ -81,6 +82,7 @@ export function createGame(
     arcs: [],
     arcsDone: [],
     offer: null,
+    cityResponses: { current: null, pending: [], seen: [], watchUntil: 0, promise: null },
     deals: [],
     lastOfferTurn: 0,
     people: {},
@@ -346,6 +348,10 @@ export function playTurn(state: GameState, c: Content, d: Decision): TurnReport 
   const stories = d.publish.map((p) => ({ tier: effectiveTier(state.hand.find((x) => x.uid === p.cardUid)!, p.distortion), placement: p.placement }));
   const issue = { score: issueScore(c, stories), level: issueLevel(c, stories) };
   const readers = updateReaders(state, c, readersRng, mods, published.length, issue.level, readerIds);
+  const responseRng = createRng(daySeed ^ 0xae4b27d1);
+  const frontTopics = new Set(d.publish.filter((p) => p.placement === 2)
+    .map((p) => templateOf(c, state.hand.find((card) => card.uid === p.cardUid)!.templateId).topic));
+  const followup = settleCityResponsePromise(state, responseRng, frontTopics);
   const readersAfter = readerCount(state);
   // Circulation opens seats in the newsroom (CONCEPT.md §3.3).
   const seatsOpened = openSeats(state, c);
@@ -373,6 +379,9 @@ export function playTurn(state: GameState, c: Content, d: Decision): TurnReport 
   if (pressed?.hit) addNoise(noise, 'hunt', g.huntHit);
   const clean = published.every((n) => n.truth === 0);
 
+  const lead = leadStory(published.map((news) => news.report));
+  const leadNews = lead && published.find((news) => news.report === lead);
+  const leadCard = lead && state.hand.find((card) => card.uid === lead.cardUid);
   state.hand = [];
 
   state.exposedTotal += exposures.length;
@@ -392,6 +401,7 @@ export function playTurn(state: GameState, c: Content, d: Decision): TurnReport 
   addNoise(noise, 'fear', left / Math.max(1, g.leftPer));
   const resistance = advanceResistance(state, c, resistRng, noise, clean, discredit);
   state.outcome = checkOutcome(state, c);
+  advanceCityResponses(state, c, responseRng, leadNews && leadCard ? { news: leadNews, card: leadCard } : undefined);
   const reconciliationStarted = state.reconciliation && state.reconciliation !== reconcileBefore ? { ...state.reconciliation } : null;
   const highlights = findHighlights(state, c, {
     // Before the issue: clashes our own story set off are shown too, not only those the night brought.
@@ -423,6 +433,7 @@ export function playTurn(state: GameState, c: Content, d: Decision): TurnReport 
     metricsAfter: state.metrics,
     events: [...state.todayEvents],
     notes,
+    ...(followup ? { cityFollowup: followup } : {}),
     outcome: state.outcome,
     tasks,
     ...(huntTarget !== null && pressed

@@ -38,7 +38,7 @@ export const tutorialLength = tutorial.length as GameLength;
 
 /** The tutorial game's balance on top of its difficulty and length: no tasks, twist or offers to distract. */
 export function withTutorial(c: Content): Content {
-  return { ...c, balance: { ...c.balance, ...(tutorial.balance as Partial<Balance>) } };
+  return { ...c, balance: { ...c.balance, ...(tutorial.balance as Partial<Balance>), cityResponseChance: 0 } };
 }
 
 /** What the screen shows now, for the step's checks and the buttons to light up. */

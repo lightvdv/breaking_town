@@ -179,6 +179,19 @@ export function validateContent(c: Content): string[] {
     if (o.kind === 'subsidy' && (!o.topic || !(o.amount! > 0) || !(o.days! > 0))) errors.push(`offer ${o.id}: subsidy needs a topic, amount and days`);
     if (o.kind === 'kompromat' && !c.cards.some((t) => t.id === o.template && t.source === 'offer')) errors.push(`offer ${o.id}: kompromat needs an offer card template`);
   }
+  unique('city response', c.cityResponses.map((x) => x.id));
+  for (const response of c.cityResponses) {
+    const { when, choices, delay } = response;
+    if (when.building && !buildingTypes.has(when.building)) errors.push(`city response ${response.id}: unknown building`);
+    if (delay !== undefined && delay !== 1 && delay !== 2) errors.push(`city response ${response.id}: delay must be one or two days`);
+    if (choices.length !== 2 || choices.some(({ label, effects }) => !label || !Object.values(effects).some((value) => value !== 0))) {
+      errors.push(`city response ${response.id}: needs two choices with effects`);
+    }
+    for (const { effects } of choices) {
+      if (effects.stain && !when.building) errors.push(`city response ${response.id}: stain needs a building`);
+      if (effects.loyalty && !when.reporter) errors.push(`city response ${response.id}: loyalty needs a reporter`);
+    }
+  }
   for (const t of c.cards) if (t.arc && !c.arcs.some((a) => a.id === t.arc)) errors.push(`card ${t.id}: unknown arc ${t.arc}`);
   for (const g of c.groups) {
     if (!c.cards.some((t) => t.source === 'investigation' && t.target === g.id)) errors.push(`no investigation story about ${g.id}`);

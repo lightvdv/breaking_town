@@ -1,3 +1,4 @@
+import { cityResponseWatch } from './cityResponses';
 import { huntBonus, huntWatch, isHuntStory } from './hunt';
 import { bribeMul, cashActive } from './cash';
 import { chance, int, type RngState } from './rng';
@@ -232,6 +233,7 @@ export function exposureRiskOf(
       b.placementExposureRisk[placement] *
       (0.5 + reachShare) *
       mods.checkerMul *
+      cityResponseWatch(state, c) *
       defense *
       reconcile *
       // The governor's visit: the press is watched closely (CONCEPT.md §4.9).

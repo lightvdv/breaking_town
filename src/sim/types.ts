@@ -333,6 +333,49 @@ export interface Offer {
   reporterId?: string;
 }
 
+export interface CityResponseChoice {
+  label: string;
+  effects: { readers?: number; trust?: number; loyalty?: number; stain?: number; watchDays?: number; followupLost?: number };
+}
+
+export interface CityResponseDef {
+  id: string;
+  title: string;
+  text: string;
+  when: {
+    truth?: TruthLevel;
+    untrue?: boolean;
+    exposed?: boolean;
+    mood?: PublicationReport['mood'];
+    topic?: Topic;
+    belief?: 'believed' | 'doubted';
+    building?: BuildingType;
+    group?: boolean;
+    reporter?: boolean;
+  };
+  /** Extra mornings after the response could first arrive. */
+  delay?: 1 | 2;
+  choices: [CityResponseChoice, CityResponseChoice];
+}
+
+export interface CityResponse {
+  id: string;
+  title: string;
+  topic: Topic;
+  building?: number;
+  reporterId?: string;
+  groups?: GroupId[];
+  due: number;
+}
+
+export interface CityResponsesState {
+  current: CityResponse | null;
+  pending: CityResponse[];
+  seen: string[];
+  watchUntil: number;
+  promise: { topic: Topic; due: number; lost: number } | null;
+}
+
 /** A hired reporter's own record (CONCEPT.md §3.3б): experience from printed stories and loyalty 0..1. */
 export interface StaffState {
   xp: number;
@@ -616,6 +659,9 @@ export interface Balance {
   arcMoodPivot: number;
   /** Offers (CONCEPT.md §3.5а): daily chance, the first turn and the quiet days after each one. */
   offerChance: number;
+  cityResponseStartTurn: number;
+  cityResponseChance: number;
+  cityResponseWatch: number;
   offerStartTurn: number;
   offerCooldown: number;
   /** «Письма читателей» (CONCEPT.md §2.2а): letters a day at most, chance of an anonymous one, fate events kept. */
@@ -935,6 +981,7 @@ export interface Content {
   reporters: ReporterDef[];
   arcs: ArcDef[];
   offers: OfferDef[];
+  cityResponses: CityResponseDef[];
   people: PersonDef[];
   defenders: DefenderDef[];
   difficulties: DifficultyDef[];
@@ -1279,6 +1326,7 @@ export interface GameState {
   arcsDone: string[];
   /** Offers with a catch (CONCEPT.md §3.5а): today's offer, the deals in force, the turn of the last offer. */
   offer: Offer | null;
+  cityResponses: CityResponsesState;
   deals: Deal[];
   /** The level the game is played at; its content comes from `withDifficulty`. */
   difficulty: Difficulty;
@@ -1454,6 +1502,7 @@ export interface TurnReport {
   metricsAfter: CityMetrics;
   events: string[];
   notes: string[];
+  cityFollowup?: string;
   outcome: Outcome | null;
   /** Tasks done and failed this turn (ids). */
   tasks: { done: string[]; failed: string[] };

@@ -51,6 +51,10 @@ export function loadSave<D>(c: Content): SaveData<D> | null {
     s.mode ??= 'destroy';
     s.arcs ??= [];
     s.arcsDone ??= [];
+    s.cityResponses ??= { current: null, pending: [], seen: [], watchUntil: 0, promise: null };
+    const responseIds = new Set(c.cityResponses.map((response) => response.id));
+    if (s.cityResponses.current && !responseIds.has(s.cityResponses.current.id)) s.cityResponses.current = null;
+    s.cityResponses.pending = s.cityResponses.pending.filter((response) => responseIds.has(response.id));
     s.offer ??= null;
     if (s.offer && !c.offers.some((o) => o.id === s.offer!.id)) s.offer = null;
     s.deals ??= [];

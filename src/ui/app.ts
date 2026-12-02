@@ -530,7 +530,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
   // «Письма читателей» (CONCEPT.md §2.2а): what readers wrote about yesterday's issue.
   const lettersBox = h('section', { class: 'letters', hidden: true });
   const deskPanel = h('div', { class: 'desk-panel' });
-  const paper = h('div', { class: 'paper' }, deskPanel, masthead, h('div', { class: 'paper-grid' }, zones[2].root, zones[1].root, zones[0].root), lettersBox, zones.out.root);
+  const paper = h('div', { class: 'paper' }, masthead, deskPanel, h('div', { class: 'paper-grid' }, zones[2].root, zones[1].root, zones[0].root), lettersBox, zones.out.root);
   // Exposures and the mayor's reconciliation are announced by plaques above the paper (CONCEPT.md §7.3).
   // The novice's note of the day: a sticker above the paper (CONCEPT.md §7.3 «Постепенное открытие»).
   const guideNote = h('section', { class: 'guide-note', hidden: true, role: 'status' });
@@ -1561,7 +1561,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     hudTeam.style.setProperty('--team-slots', String(c.balance.maxReporters));
     // While the issue is open: its level and «В печать»; folded: «Выпуск» brings it back.
     // On a phone the floating «В печать» steps aside while a window is open over the issue.
-    const publishing = (!state.desk || state.desk.phase === 'edit') && issueOpen && !state.outcome && !(modal && isPhone());
+    const publishing = (!state.desk || (state.desk.phase === 'edit' && !state.desk.offers.length)) && issueOpen && !state.outcome && !(modal && isPhone());
     hudActions.replaceChildren(
       ...(publishing ? [publishButton()] : []),
     );
@@ -2421,7 +2421,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     const sourceLabel = { event: tr('событие'), fact: tr('факт'), rumor: tr('слух'), investigation: tr('компромат на группу «{0}»', target), offer: tr('документы от анонима') }[tpl.source];
     // Truth menu next to the headline (CONCEPT.md §7.3); the place is changed by dragging or by a tap
     // on the story and then on a place in the paper.
-    const showFraming = !firstIssueDay() || where === 2;
+    const showFraming = !state.desk?.filler && (!firstIssueDay() || where === 2);
     const framingLabel = (dist: number) => firstIssueDay() ? (dist === 0 ? tr('Как есть') : tr('Приукрасить')) : toneOf(card, dist);
     const menuOpen = showFraming && truthMenuFor === card.uid;
     const menuItem = (current: boolean, disabled: boolean, choose: () => void, ...content: (Node | string)[]) =>
@@ -2645,7 +2645,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
           where !== 'out' && p.truth > 0 && tutorial && tutorialStep()?.def.id === 'streak'
             ? h('span', { class: 'untrue-tag' }, p.truth > 1 ? tr('Это ложь — серия «Без лжи» сорвётся. Уберите:') : tr('Это слух — серия «Без лжи» сорвётся. Уберите:'))
             : null,
-          firstIssue() ? null : outButton,
+          firstIssue() || state.desk ? null : outButton,
         ),
         h('h3', { class: 'headline' }, p.title, ' ', tierLabel),
         where === 'out' ? null : boostLine(card, tpl, p),
@@ -3032,9 +3032,13 @@ export function mountApp(root: HTMLElement, base: Content): void {
     if (state.desk) {
       const desk = state.desk;
       const distortion = drafts.get(desk.lead ?? -1)?.distortion ?? 0;
-      deskPanel.replaceChildren(editorialView(state, c, distortion, value => {
-        if (desk.lead !== null) drafts.set(desk.lead, { placement: 2, publish: true, distortion: value });
-      }, render), h('button', { onclick: closeIssue }, tr('Посмотреть город')));
+      issueNo.textContent = tr('Выпуск № {0}', state.turn);
+      circulation.textContent = tr('Тираж: {0}', readerCount(state));
+      todayLine.textContent = desk.phase === 'assign' ? tr('Редакторский стол') : tr('Главная новость');
+      deskPanel.replaceChildren(editorialView(state, c, distortion, render, card => {
+        const { cls, children } = newsContent(card, getModifiers(state, c), 2);
+        return h('article', { class: cls }, ...children);
+      }, (id, foot) => cardFace(c.upgrades.find(u => u.id === id)!, { level: state.collection?.[id] ?? 1, foot })));
       issueHead.textContent = error;
       abilityBar.hidden = true;
       return;
@@ -5567,7 +5571,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
       h('h3', {}, tr('Редакторский стол')),
       h('p', {}, tr('Отправьте автора проверять события, собирать слухи или вести расследование. Занятый автор вернётся к указанному выпуску.')),
       h('p', {}, tr('Выберите одну главную новость и её заголовок. Если никто ничего не нашёл, выпустите дежурную заметку.')),
-      h('p', {}, tr('Тратьте опыт направления на специалиста, а затем на мастерство. Специалисты могут работать одновременно.')),
+      h('p', {}, tr('Каждый уровень школы даёт выбор из двух карт. На первом уровне к редакции присоединяется специалист.')),
     ];
     const icon = (src: string) => h('img', { src: `${assetBase}sprites/${src}.png`, alt: '', width: 32, height: 32 });
     const block = (src: string, title: string, ...text: (string | HTMLElement)[]) =>

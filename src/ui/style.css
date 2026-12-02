@@ -8195,15 +8195,26 @@ button.camp-ties {
   line-height: 1.25;
 }
 
-.desk-paper > :not(.desk-panel):not(.letters) { display: none; }
-.editorial-desk { color: #34271f; text-align: left; }
-.desk-head { display: flex; align-items: center; gap: 1rem; border-bottom: 3px double #867058; padding-bottom: .7rem; }
-.desk-head img { width: min(34%, 192px); image-rendering: pixelated; }
-.desk-head h2, .desk-work h2 { font-family: Georgia, serif; margin: .25em 0; }
-.desk-work { display: grid; gap: .45rem; padding: .8rem 0; }
-.desk-work h3, .desk-work p { margin: .2rem 0; }
-.desk-folders { display: grid; grid-template-columns: repeat(auto-fit,minmax(135px,1fr)); gap: .45rem; margin: .6rem 0; }
-.desk-folder { background: #e2cfaa; border-top: 4px solid #48635d; padding: .6rem; display: grid; gap: .4rem; align-content: start; }
-.desk-folder:nth-child(2) { border-color: #b58031; }
-.desk-folder:nth-child(3) { border-color: #8d4b45; }
-.desk-work button, .desk-folder button { white-space: normal; }
+/* The editorial desk shares the masthead, story layout and illustrated collection cards. */
+.desk-paper > .paper-grid, .desk-paper > .zone-out { display: none; }
+.editorial-desk { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 18px; }
+.desk-work, .desk-ledger { min-width: 0; }
+.desk-ledger { padding-left: 14px; border-left: 1px solid var(--paper-ink); }
+.desk-work > h3, .desk-ledger > h3 { margin: 0 0 8px; border-bottom: 2px solid var(--paper-ink); }
+.assignment-row { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px dotted var(--paper-ink); }
+.assignment-row > div { flex: 1; }
+.assignment-row small { display: block; }
+.desk-work > button { margin: 6px 4px 4px 0; }
+.desk-ledger .event-bar { grid-template-columns: 1fr auto; margin: 8px 0; gap: 2px 8px; }
+.desk-ledger .event-track { grid-row: 2; grid-column: 1 / -1; }
+.desk-ledger .event-bar small { color: var(--paper-ink); }
+.school-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 16px; }
+.school-pair .coll-card { color: var(--text, #fff); min-width: 0; }
+.school-pair button { margin-top: auto; }
+.school-award { max-width: 620px; margin: 0 auto; }
+.desk-ledger details { margin: 10px 0; }
+.desk-ledger summary { cursor: pointer; font-weight: bold; }
+@media (max-width: 700px) {
+  .editorial-desk { grid-template-columns: 1fr; gap: 10px; }
+  .desk-ledger { padding: 0; border-left: 0; }
+}

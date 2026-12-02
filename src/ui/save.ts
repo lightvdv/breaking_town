@@ -1,3 +1,4 @@
+import { restoreSchools } from '../sim/editorial';
 import { createTension, type Content, type GameState, type TurnReport } from '../sim';
 import { STORAGE_SUFFIX } from '../assets';
 import type { TutorialProgress } from './tutorial';
@@ -107,6 +108,7 @@ export function loadSave<D>(c: Content): SaveData<D> | null {
     if (s.twist && !c.twists.some((x) => x.id === s.twist!.id)) s.twist = null;
     // Upgrades removed from the content (e.g. the extra front page) are dropped.
     s.upgrades = s.upgrades.filter((id) => c.upgrades.some((u) => u.id === id));
+    restoreSchools(s);
     return {
       state: s,
       report: data.report ?? null,

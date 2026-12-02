@@ -1,4 +1,4 @@
-import { creditIssue, newDesk } from './editorial';
+import { advanceSchools, creditIssue, newDesk } from './editorial';
 import { tr } from '../i18n';
 import { advanceCityResponses, leadStory, settleCityResponsePromise } from './cityResponses';
 import { goalOf, goalProgress, updateGoal } from './goals';
@@ -267,7 +267,7 @@ function advanceCleanStreak(state: GameState, c: Content, published: { truth: nu
 }
 
 export function validateDecision(state: GameState, c: Content, d: Decision, mods: Modifiers): void {
-  if (state.desk && (state.desk.phase !== 'edit' || d.publish.length !== 1 ||
+  if (state.desk && (state.desk.offers.length || state.desk.phase !== 'edit' || d.publish.length !== 1 ||
     d.publish[0].placement !== 2 || d.publish[0].cardUid !== state.desk.lead ||
     (state.desk.filler && d.publish[0].distortion !== 0))) throw new Error('Choose one prepared lead story');
   // Any number of stories, but the front page and articles have limited room (CONCEPT.md §4.2).
@@ -400,6 +400,7 @@ export function playTurn(state: GameState, c: Content, d: Decision): TurnReport 
 
   state.exposedTotal += exposures.length;
   state.rng = createRng(daySeed);
+  if (state.desk) advanceSchools(state);
   const day = startTurn(state, c);
   const notes = day.notes;
   // Tasks are settled for the day that ended; the audit ends with its task.

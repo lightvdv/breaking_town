@@ -8194,3 +8194,16 @@ button.camp-ties {
   margin-top: 3px;
   line-height: 1.25;
 }
+
+.desk-paper > :not(.desk-panel):not(.letters) { display: none; }
+.editorial-desk { color: #34271f; text-align: left; }
+.desk-head { display: flex; align-items: center; gap: 1rem; border-bottom: 3px double #867058; padding-bottom: .7rem; }
+.desk-head img { width: min(34%, 192px); image-rendering: pixelated; }
+.desk-head h2, .desk-work h2 { font-family: Georgia, serif; margin: .25em 0; }
+.desk-work { display: grid; gap: .45rem; padding: .8rem 0; }
+.desk-work h3, .desk-work p { margin: .2rem 0; }
+.desk-folders { display: grid; grid-template-columns: repeat(auto-fit,minmax(135px,1fr)); gap: .45rem; margin: .6rem 0; }
+.desk-folder { background: #e2cfaa; border-top: 4px solid #48635d; padding: .6rem; display: grid; gap: .4rem; align-content: start; }
+.desk-folder:nth-child(2) { border-color: #b58031; }
+.desk-folder:nth-child(3) { border-color: #8d4b45; }
+.desk-work button, .desk-folder button { white-space: normal; }

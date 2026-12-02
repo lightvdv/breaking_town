@@ -1,3 +1,4 @@
+import { creditIssue, newDesk } from './editorial';
 import { tr } from '../i18n';
 import { advanceCityResponses, leadStory, settleCityResponsePromise } from './cityResponses';
 import { goalOf, goalProgress, updateGoal } from './goals';
@@ -52,7 +53,7 @@ export function createGame(
   seed: number,
   mode: GameMode = 'destroy',
   difficulty: Difficulty = 'normal',
-  opts: { town?: string; reporters?: { id: string; xp: number }[]; length?: GameLength; collection?: Record<string, number> } = {},
+  opts: { editorial?: boolean; town?: string; reporters?: { id: string; xp: number }[]; length?: GameLength; collection?: Record<string, number> } = {},
 ): GameState {
   const team = opts.reporters?.length ? opts.reporters : c.balance.startReporters.map((id) => ({ id, xp: 0 }));
   const rng = createRng(seed);
@@ -73,6 +74,7 @@ export function createGame(
   }
 
   const state: GameState = {
+    ...(opts.editorial ? { desk: newDesk() } : {}),
     version: 1,
     seed,
     rng,
@@ -149,7 +151,7 @@ export function createGame(
   assignPeople(state, c, rng);
   seedFollowers(state, c, rng, getModifiers(state, c));
   // A town that starts with many readers starts with their seats open.
-  openSeats(state, c);
+  if (!state.desk) openSeats(state, c);
   startTurn(state, c);
   return state;
 }
@@ -208,7 +210,7 @@ function startTurn(state: GameState, c: Content): { notes: string[]; twist: { st
   const arcs = advanceArcs(state, c, state.rng);
   events.push(...arcs.events);
   notes.push(...arcs.notes);
-  notes.push(...advanceOffers(state, c, state.rng));
+  if (!state.desk) notes.push(...advanceOffers(state, c, state.rng));
   // Incidents are today's events too: reporters may write them up as true conflict stories.
   const pairs = new Map<string, [GroupId, GroupId]>();
   for (const i of relations.incidents) {
@@ -216,13 +218,21 @@ function startTurn(state: GameState, c: Content): { notes: string[]; twist: { st
     events.push(c.cards.find((t) => t.id === i.templateId)!);
     pairs.set(i.templateId, i.pair);
   }
-  const dug = advanceInvestigations(state, c, state.rng);
-  const { cards, finds, missed } = findNews(state, c, state.rng, getModifiers(state, c), events, pairs);
-  const incidentTitles = new Map(relations.incidents.map((i) => [i.templateId, i.title]));
-  // A rumor stage of an arc has no true title: its mildest one is what people say.
-  state.missedEvents = missed.map((t) => incidentTitles.get(t.id) ?? t.titles.find((x) => x !== null) ?? t.id);
-  state.hand = [...state.hand, ...dug.cards, ...cards];
-  state.lastFinds = [...dug.finds, ...finds];
+  if (state.desk) {
+    state.desk.events = events.map(t => ({
+      uid: state.nextUid++, templateId: t.id, createdTurn: state.turn, baseTruth: t.baseTruth,
+      tier: 1, scope: scopeOf(t), soft: !!t.softTitles, reporterId: 'petrova', conflict: pairs.get(t.id),
+      building: state.buildings.find(b => b.open && b.type === t.requires)?.id,
+    }));
+  } else {
+    const dug = advanceInvestigations(state, c, state.rng);
+    const { cards, finds, missed } = findNews(state, c, state.rng, getModifiers(state, c), events, pairs);
+    const incidentTitles = new Map(relations.incidents.map((i) => [i.templateId, i.title]));
+    // A rumor stage of an arc has no true title: its mildest one is what people say.
+    state.missedEvents = missed.map((t) => incidentTitles.get(t.id) ?? t.titles.find((x) => x !== null) ?? t.id);
+    state.hand = [...state.hand, ...dug.cards, ...cards];
+    state.lastFinds = [...dug.finds, ...finds];
+  }
   // At most one sensation a day (CONCEPT.md §4.2а): the others come out as interesting stories.
   let sensations = 0;
   for (const card of state.hand) if (card.tier === 3 && ++sensations > c.balance.maxSensations) card.tier = 2;
@@ -231,7 +241,7 @@ function startTurn(state: GameState, c: Content): { notes: string[]; twist: { st
   // The game's tasks are given on their day (CONCEPT.md §4.8).
   assignTasks(state, c, state.rng);
   // The upgrades deck is dealt again every few days (CONCEPT.md §3.5).
-  advanceShop(state, c, state.rng);
+  if (!state.desk) advanceShop(state, c, state.rng);
   return { notes, twist: { started: twist.started, ended: twist.ended } };
 }
 
@@ -257,6 +267,9 @@ function advanceCleanStreak(state: GameState, c: Content, published: { truth: nu
 }
 
 export function validateDecision(state: GameState, c: Content, d: Decision, mods: Modifiers): void {
+  if (state.desk && (state.desk.phase !== 'edit' || d.publish.length !== 1 ||
+    d.publish[0].placement !== 2 || d.publish[0].cardUid !== state.desk.lead ||
+    (state.desk.filler && d.publish[0].distortion !== 0))) throw new Error('Choose one prepared lead story');
   // Any number of stories, but the front page and articles have limited room (CONCEPT.md §4.2).
   const slots = placementSlots(mods);
   const names = ['brief', 'article', 'front page'];
@@ -339,7 +352,7 @@ export function playTurn(state: GameState, c: Content, d: Decision): TurnReport 
   const pressed = pressHunt(state, c, published, (n) => storyEffect(c, state.hand.find((x) => x.uid === n.pub.cardUid)!, n.pub.distortion));
   const cleanStreak = advanceCleanStreak(state, c, published);
   // Reporters grow, take our lies to heart, and may quit (CONCEPT.md §3.3б).
-  const staff = updateStaff(state, c, staffRng, mods, published);
+  const staff = state.desk ? { levelUps: [], quit: [], leaked: [], exposures: [] } : updateStaff(state, c, staffRng, mods, published);
   exposures.push(...staff.exposures);
 
   // Deals with a catch (CONCEPT.md §3.5а): a bad story about what we promised to keep quiet about costs us.
@@ -354,7 +367,7 @@ export function playTurn(state: GameState, c: Content, d: Decision): TurnReport 
   const followup = settleCityResponsePromise(state, responseRng, frontTopics);
   const readersAfter = readerCount(state);
   // Circulation opens seats in the newsroom (CONCEPT.md §3.3).
-  const seatsOpened = openSeats(state, c);
+  const seatsOpened = state.desk ? 0 : openSeats(state, c);
 
   const streak: Partial<Record<Topic, number>> = {};
   for (const [topic, n] of Object.entries(topicsThisTurn) as [Topic, number][]) {
@@ -382,6 +395,7 @@ export function playTurn(state: GameState, c: Content, d: Decision): TurnReport 
   const lead = leadStory(published.map((news) => news.report));
   const leadNews = lead && published.find((news) => news.report === lead);
   const leadCard = lead && state.hand.find((card) => card.uid === lead.cardUid);
+  if (state.desk && leadNews) creditIssue(state.desk, leadNews.pub.cardUid, leadNews.truth);
   state.hand = [];
 
   state.exposedTotal += exposures.length;

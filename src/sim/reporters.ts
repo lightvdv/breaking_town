@@ -289,6 +289,7 @@ export function freeSeats(state: GameState, c: Content): number {
 
 /** Why the agency cannot be called now, or null: one free search a day, only with a free seat. */
 export function agencyBlock(state: GameState, c: Content): string | null {
+  if (state.desk) return 'editorial desk';
   if (state.outcome) return 'game over';
   if (freeSeats(state, c) <= 0) return 'no seat';
   if (state.agencyCalls > 0) return 'called';
@@ -319,6 +320,7 @@ export function callAgency(state: GameState, c: Content): string[] {
 
 /** Hires one of the agency's candidates into a free seat; it costs nothing. */
 export function hireFromAgency(state: GameState, c: Content, id: string): void {
+  if (state.desk) throw new Error('Specialists unlock at the editorial desk');
   if (state.outcome) throw new Error('Game is over');
   if (!state.agencyOffer.includes(id)) throw new Error(`Reporter ${id} was not offered`);
   if (freeSeats(state, c) <= 0) throw new Error('No free seat in the newsroom');

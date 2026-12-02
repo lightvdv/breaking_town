@@ -1316,6 +1316,7 @@ export interface Outcome {
 }
 
 export interface GameState {
+  desk?: import('./editorial').EditorialDesk;
   version: 1;
   seed: number;
   rng: RngState;

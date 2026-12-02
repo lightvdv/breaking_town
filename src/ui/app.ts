@@ -1,3 +1,4 @@
+import { editorialView } from './editorial';
 import { LANGS, lang, quoted, tr } from '../i18n';
 import { chooseLang } from '../lang';
 import { gameProps, initAnalytics, sendFeedback, setAnalytics, track, trackLeave, trackTurn } from './analytics';
@@ -287,7 +288,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
   let titleOpen = !params.has('new');
   /** A game was started or continued in this tab, so «Продолжить» makes sense. */
   // Only a game with at least one turn played counts: a city nobody touched is not offered to continue.
-  let hasGame = saved !== null && saved.state.turn > 1;
+  let hasGame = saved !== null && (saved.state.turn > 1 || !!saved.state.desk);
   const urlMode: GameMode = 'destroy';
   // The game runs on the content of its difficulty (CONCEPT.md §4.6); `c` follows the current game.
   /** The content a game runs on: its difficulty's, and in the campaign its town's too (CONCEPT.md §4.6, §9). */
@@ -321,7 +322,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
   let campaignSel = 0;
   /** The pass of the campaign town being played (CONCEPT.md §9.1): it is the game's difficulty. */
   let campaignLevel: Difficulty = 'easy';
-  let state: GameState = saved?.state ?? createGame(c, seedFromUrl(), urlMode, settings.difficulty, { town: choiceId(townChoice()) });
+  let state: GameState = saved?.state ?? createGame(c, seedFromUrl(), urlMode, settings.difficulty, { editorial: true, town: choiceId(townChoice()) });
   let drafts = new Map<number, Draft>(saved?.drafts ?? []);
   // A saved layout that no longer fits the slots (e.g. two front pages from a removed upgrade) is laid out anew.
   {
@@ -338,7 +339,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
   const hasPlayed = () => settings.firstIssuePrinted || settings.tutorialDone || settings.notesSeen.includes('first_day') || hasGame;
   let onboarding = saved?.onboarding === true;
   const startsOnboarding = () => !settings.showAllControls && !hasPlayed() && (campaign?.reached ?? 0) === 0;
-  const openingDays = () => onboarding && !settings.showAllControls && !tutorial && !titleOpen && !state.outcome;
+  const openingDays = () => !state.desk && onboarding && !settings.showAllControls && !tutorial && !titleOpen && !state.outcome;
   const unlocked = (day: number) => !openingDays() || state.turn >= day;
   const firstIssue = () => !unlocked(c.balance.onboarding.layout);
   const firstIssueDay = () => openingDays() && state.turn === 1;
@@ -419,7 +420,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
   // «Сводка» is one window with tabs: the cards, the newsroom, readers, reputation and the city.
   const hudShop = h(
     'button',
-    { class: 'icon-btn hud-shop', title: tr('Сводка: карты, редакция, читатели, репутация, город'), 'aria-label': tr('Сводка'), onclick: () => openModal('shop') },
+    { class: 'icon-btn hud-shop', title: tr('Сводка: карты, редакция, читатели, репутация, город'), 'aria-label': tr('Сводка'), onclick: () => openModal(state.desk ? 'readers' : 'shop') },
     h('img', { class: 'shop-icon', src: `${assetBase}sprites/ui/folder.png`, alt: '', width: 16, height: 16 }),
     // Wide screens only: the folder says what it is.
     h('span', { class: 'shop-label' }, tr('Сводка')),
@@ -528,7 +529,8 @@ export function mountApp(root: HTMLElement, base: Content): void {
   // The tray of stories left out is the last rubric of the page, folded into one line (CONCEPT.md §7.3).
   // «Письма читателей» (CONCEPT.md §2.2а): what readers wrote about yesterday's issue.
   const lettersBox = h('section', { class: 'letters', hidden: true });
-  const paper = h('div', { class: 'paper' }, masthead, h('div', { class: 'paper-grid' }, zones[2].root, zones[1].root, zones[0].root), lettersBox, zones.out.root);
+  const deskPanel = h('div', { class: 'desk-panel' });
+  const paper = h('div', { class: 'paper' }, deskPanel, masthead, h('div', { class: 'paper-grid' }, zones[2].root, zones[1].root, zones[0].root), lettersBox, zones.out.root);
   // Exposures and the mayor's reconciliation are announced by plaques above the paper (CONCEPT.md §7.3).
   // The novice's note of the day: a sticker above the paper (CONCEPT.md §7.3 «Постепенное открытие»).
   const guideNote = h('section', { class: 'guide-note', hidden: true, role: 'status' });
@@ -677,6 +679,12 @@ export function mountApp(root: HTMLElement, base: Content): void {
   /** Reporters show one by one what they found; each found card flies from its reporter into the issue. */
   async function runSearch(): Promise<void> {
     const run = ++searchRun;
+    if (state.desk) {
+      issueOpen = true;
+      searching = busy = false;
+      render();
+      return;
+    }
     const finds = [...state.lastFinds];
     searching = true;
     // «Быстрый поиск» in the settings shows every find at once.
@@ -737,6 +745,12 @@ export function mountApp(root: HTMLElement, base: Content): void {
    * impact) takes the front page, the next the article slot, the rest are briefs.
    */
   function layOutIssue(): void {
+    if (state.desk) {
+      for (const card of state.hand) drafts.set(card.uid, {
+        placement: 2, publish: card.uid === state.desk.lead, distortion: drafts.get(card.uid)?.distortion ?? 0,
+      });
+      return;
+    }
     const fresh = state.hand.filter((card) => !drafts.has(card.uid));
     if (!fresh.length) return;
     const mods = getModifiers(state, c);
@@ -810,6 +824,12 @@ export function mountApp(root: HTMLElement, base: Content): void {
   };
 
   function openModal(m: Modal, anchor?: string): void {
+    if (state.desk && (m === 'team' || m === 'shop' || m === 'dig' || m === 'cash')) {
+      modal = null;
+      issueOpen = true;
+      render();
+      return;
+    }
     if (!modalUnlocked(m)) return;
     if (m && m !== modal) track('window_open', { window: m, in_game: !titleOpen && hasGame });
     modal = m;
@@ -880,7 +900,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     reporterBar.c = c;
     // The draft deals only cards of the player's collection, at their levels (CONCEPT.md §3.5б).
     collection = loadCollection(base);
-    state = createGame(c, seed, mode, difficulty, { ...(town ? { town, ...(campaignTown && campaign?.carry ? { reporters: [campaign.carry] } : {}) } : {}), collection: { ...collection.cards } });
+    state = createGame(c, seed, mode, difficulty, { editorial: true, town: town ?? undefined, collection: { ...collection.cards } });
     lastReward = 0;
     tutorial = null;
     newRecord = false;
@@ -931,7 +951,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
   let forecastKey = '';
   let forecast: Forecast | null = null;
   const currentForecast = (): Forecast | null => {
-    if (!issueOpen || searching || busy || state.outcome) return null;
+    if (state.desk?.phase === 'assign' || !issueOpen || searching || busy || state.outcome) return null;
     const decision = currentDecision();
     const key = `${state.turn}|${state.upgrades.length}|${Math.round(averageTrust(state, c) * 10)}|${state.reporters.join()}|${JSON.stringify(decision)}`;
     if (key !== forecastKey) {
@@ -1485,6 +1505,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
 
   /** What readers give, in the readers tile's hint: reach, and the next seat in the newsroom (CONCEPT.md §3.3). */
   function seatHint(): string {
+    if (state.desk) return tr('Постоянные читатели получают каждый выпуск.');
     const next = nextSeatReaders(state, c);
     const seat = next === null ? tr('Все места в редакции открыты.') : tr('Следующее место в редакции откроется при {0} читателях.', next);
     return tr('Постоянные читатели — сила газеты: они читают каждый выпуск, а тираж открывает места в редакции. {0} Нажмите — кто пришёл и ушёл.', seat);
@@ -1540,7 +1561,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     hudTeam.style.setProperty('--team-slots', String(c.balance.maxReporters));
     // While the issue is open: its level and «В печать»; folded: «Выпуск» brings it back.
     // On a phone the floating «В печать» steps aside while a window is open over the issue.
-    const publishing = issueOpen && !state.outcome && !(modal && isPhone());
+    const publishing = (!state.desk || state.desk.phase === 'edit') && issueOpen && !state.outcome && !(modal && isPhone());
     hudActions.replaceChildren(
       ...(publishing ? [publishButton()] : []),
     );
@@ -3006,6 +3027,18 @@ export function mountApp(root: HTMLElement, base: Content): void {
   function renderIssue(): void {
     issue.classList.toggle('open', issueOpen);
     issue.classList.toggle('searching', searching);
+    paper.classList.toggle('desk-paper', !!state.desk);
+    deskPanel.hidden = !state.desk;
+    if (state.desk) {
+      const desk = state.desk;
+      const distortion = drafts.get(desk.lead ?? -1)?.distortion ?? 0;
+      deskPanel.replaceChildren(editorialView(state, c, distortion, value => {
+        if (desk.lead !== null) drafts.set(desk.lead, { placement: 2, publish: true, distortion: value });
+      }, render), h('button', { onclick: closeIssue }, tr('Посмотреть город')));
+      issueHead.textContent = error;
+      abilityBar.hidden = true;
+      return;
+    }
     const mods = getModifiers(state, c);
     const visible = state.hand.filter((card) => revealed.has(card.uid));
 
@@ -4683,7 +4716,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
       const level = state.difficulty;
       return [
         win
-          ? h('button', { class: 'primary big', onclick: () => (last ? openCampaign() : openModal('carry')) }, last ? tr('Кампания пройдена ▸') : tr('Кто поедет дальше ▸'))
+          ? h('button', { class: 'primary big', onclick: () => (last || state.desk ? openCampaign() : openModal('carry')) }, last ? tr('Кампания пройдена ▸') : state.desk ? tr('Кампания') : tr('Кто поедет дальше ▸'))
           : h('button', { class: 'primary big', onclick: () => void startTown(i, level) }, tr('Переиграть')),
         h('button', { onclick: () => openCampaign() }, tr('На карту')),
       ];
@@ -4788,6 +4821,9 @@ export function mountApp(root: HTMLElement, base: Content): void {
     renderCampaign();
     renderTutorialTargets();
     renderMenus();
+    if (state.desk) {
+      for (const el of [hudTeam, tabTeam, tabCards, tabCash, abilityBar, offerNotice, digNotice, staffNotice]) el.hidden = true;
+    }
     saveSoon();
   }
   /**
@@ -5527,6 +5563,12 @@ export function mountApp(root: HTMLElement, base: Content): void {
    * Keep it true: every change to a mechanic or a control checks this text too.
    */
   function howtoContent(): HTMLElement[] {
+    if (state.desk) return [
+      h('h3', {}, tr('Редакторский стол')),
+      h('p', {}, tr('Отправьте автора проверять события, собирать слухи или вести расследование. Занятый автор вернётся к указанному выпуску.')),
+      h('p', {}, tr('Выберите одну главную новость и её заголовок. Если никто ничего не нашёл, выпустите дежурную заметку.')),
+      h('p', {}, tr('Тратьте опыт направления на специалиста, а затем на мастерство. Специалисты могут работать одновременно.')),
+    ];
     const icon = (src: string) => h('img', { src: `${assetBase}sprites/${src}.png`, alt: '', width: 32, height: 32 });
     const block = (src: string, title: string, ...text: (string | HTMLElement)[]) =>
       h('div', { class: 'howto-block' }, icon(src), h('div', {}, h('b', {}, title), ...text.map((t) => (typeof t === 'string' ? h('p', {}, t) : t))));
@@ -5616,7 +5658,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     window.clearTimeout(saveTimer);
     // Nothing is written until the player has actually played a turn: the title screen's fresh city
     // must not turn into a «Продолжить» on the next visit.
-    if (!hasGame || state.turn <= 1) return;
+    if (!hasGame || (!state.desk && state.turn <= 1)) return;
     writeSave<Draft>({ state, report, drafts: [...drafts], tutorial, onboarding });
   };
   /** Every change is saved shortly after it (renders come in bursts during animations). */

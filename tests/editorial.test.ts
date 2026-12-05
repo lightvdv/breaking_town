@@ -33,17 +33,28 @@ describe('editorial desk', () => {
       state = JSON.parse(JSON.stringify(state));
       state.rng = createRng(1); // No local find at 50%.
       prepareIssue(state, content);
-      expect(state.desk!.filler).toBe(day === 1);
+      expect(state.desk!.filler).toBe(false);
+      expect(state.hand).toHaveLength(1);
       expect(state.desk!.focus.progress).toBe(day === 1 ? 50 : 0);
-      if (day === 2) expect(content.cards.find(t => t.id === state.hand[0].templateId)?.target).toBe('pensioners');
+      const found = content.cards.find(t => t.id === state.hand[0].templateId);
+      if (day === 1) expect(found?.source).toBe('fact');
+      else expect(found?.target).toBe('pensioners');
       const uid = state.desk!.lead!;
       prepareIssue(state, content);
       expect(state.desk!.lead).toBe(uid);
       expect(() => playTurn(state, content, { publish: [] })).toThrow();
       playTurn(state, content, { publish: [{ cardUid: uid, placement: 2, distortion: 0 }] });
+      if (day === 1) {
+        const offer = state.desk!.offers[0];
+        expect(offer.beat).toBe('facts');
+        setEffort(state, content, 'dig', 45);
+        expect(state.desk!.focus.dig).toBe(45);
+        setEffort(state, content, 'dig', 50);
+        chooseUpgrade(state, offer.cards[0]);
+      }
     }
     expect(state.desk!.points.investigation).toBe(1);
-    expect(state.desk!.offers).toHaveLength(2);
+    expect(state.desk!.offers.some(o => o.beat === 'investigation')).toBe(true);
     const offers = structuredClone(state.desk!.offers);
     state = JSON.parse(JSON.stringify(state));
     restoreSchools(state);

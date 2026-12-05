@@ -397,8 +397,8 @@ export function mountApp(root: HTMLElement, base: Content): void {
   let selected: number | null = null;
   /** The tray of stories left out is unfolded. */
   let trayOpen = false;
-  /** Plaques over the paper unfolded in this session (`foldPlaques`). */
-  const openPlaques = new Set<string>();
+  /** Plaque expansion choices for this session (`foldPlaques`). */
+  const openPlaques = new Map<string, boolean>();
   /** Issue level on the publish button at the last render, and its bump animation for this render. */
   let shownLevel: IssueLevel | null = null;
   let levelBump = '';
@@ -574,7 +574,8 @@ export function mountApp(root: HTMLElement, base: Content): void {
     truthMenuFor = null;
     moveMenuFor = null;
     chooserFor = null;
-    render();
+    // Keep the control under the finger mounted until the native input or click event fires.
+    if (!(e.target as Element).closest('.effort-row')) render();
   });
   // …and an open luck or nose tip in the reporter window.
   document.addEventListener('pointerdown', (e) => {
@@ -683,6 +684,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     if (state.desk) {
       issueOpen = true;
       searching = busy = false;
+      truthMenuFor = moveMenuFor = chooserFor = null;
       render();
       return;
     }
@@ -825,7 +827,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
   };
 
   function openModal(m: Modal, anchor?: string): void {
-    if (state.desk && (m === 'team' || m === 'shop' || m === 'dig' || m === 'cash')) {
+    if (state.desk && (m === 'team' || m === 'shop' || m === 'dig')) {
       modal = null;
       issueOpen = true;
       render();
@@ -2826,7 +2828,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     // A defender who just stood up is shown unfolded once.
     if (report?.resistance?.rose && riseSeen !== report.turn) {
       riseSeen = report.turn;
-      openPlaques.add('defend');
+      openPlaques.set('defend', true);
     }
     const b = c.balance;
     defendNotice.replaceChildren(
@@ -3044,7 +3046,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
         return h('article', { class: cls }, ...children);
       }, (id, foot) => cardFace(c.upgrades.find(u => u.id === id)!, { level: state.collection?.[id] ?? 1, foot })));
       issueHead.textContent = error;
-      abilityBar.hidden = true;
+      renderAbilities();
       return;
     }
     const mods = getModifiers(state, c);
@@ -4831,7 +4833,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     renderTutorialTargets();
     renderMenus();
     if (state.desk) {
-      for (const el of [hudTeam, tabTeam, tabCards, tabCash, abilityBar, offerNotice, digNotice, staffNotice]) el.hidden = true;
+      for (const el of [offerNotice, digNotice, staffNotice]) el.hidden = true;
     }
     saveSoon();
   }
@@ -4868,15 +4870,14 @@ export function mountApp(root: HTMLElement, base: Content): void {
     for (const [el, key] of plaques) {
       const head = el.querySelector<HTMLElement>(':scope > .notice-head');
       if (el.hidden || !head) continue;
-      const open = openPlaques.has(key);
+      const open = openPlaques.get(key) ?? !!state.desk;
       el.classList.toggle('plaque-folded', !open);
       head.classList.add('plaque-head');
       head.querySelector(':scope > .plaque-arrow')?.remove();
       head.append(h('span', { class: 'plaque-arrow', 'aria-hidden': 'true' }, open ? '▴' : '▾'));
       head.onclick = (e) => {
         if ((e.target as Element).closest('button')) return;
-        if (open) openPlaques.delete(key);
-        else openPlaques.add(key);
+        openPlaques.set(key, !open);
         render();
       };
     }
@@ -5576,7 +5577,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
       h('h3', {}, tr('Редакторский стол')),
       h('p', {}, tr('Выберите место для травли или цель расследования и выделите им долю усилий. Остаток идёт на локальные новости. Доля поиска определяет шанс найти материал сегодня.')),
       h('p', {}, tr('В расследовании усилия суммируются изо дня в день. На 100% редакция получает компромат. Смена цели обнуляет прогресс.')),
-      h('p', {}, tr('Выберите одну главную новость и её подачу. Если материалов нет, выпустите дежурную заметку.')),
+      h('p', {}, tr('Редакция всегда находит хотя бы одну новость. Если целевой поиск ничего не принёс, вы получите локальный материал. Выберите главную новость и её подачу.')),
       h('p', {}, tr('Каждый уровень школы даёт выбор из двух карт.')),
     ];
     const icon = (src: string) => h('img', { src: `${assetBase}sprites/${src}.png`, alt: '', width: 32, height: 32 });

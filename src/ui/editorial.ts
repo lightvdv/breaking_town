@@ -22,13 +22,13 @@ export function editorialView(state: GameState, c: Content, distortion: number,
   const button = (label: string, action: () => void, disabled = false) =>
     h('button', { disabled, onclick: () => { action(); refresh(); } }, label);
   const offer = desk.offers[0];
-  if (offer) {
-    return h('section', { class: 'school-award' },
+  const award = offer
+    ? h('section', { class: 'school-award' },
       h('h3', { class: 'section' }, tr('{0} · уровень {1}', names()[offer.beat], offer.level)),
       h('p', {}, tr('Выберите улучшение для газеты.')),
       h('div', { class: 'school-pair' }, ...offer.cards.map(id =>
-        upgradeCard(id, button(tr('Взять'), () => chooseUpgrade(state, id))))));
-  }
+        upgradeCard(id, button(tr('Взять'), () => chooseUpgrade(state, id))))))
+    : null;
   const progress = beats.map(beat => {
     const level = desk.levels[beat];
     const next = thresholds[level];
@@ -61,27 +61,25 @@ export function editorialView(state: GameState, c: Content, distortion: number,
       const { slider, value } = controls[action];
       const picker = select([{ value: '', label: target ? tr('Снять цель') : prompt, disabled: !target }, ...choices],
         selected, id => { choose(id); refresh(); });
-      picker.hidden = true;
       picker.id = `desk-${action}-target`;
       picker.setAttribute('aria-label', prompt);
-      const toggle = h('button', {
-        disabled: !choices.length, 'aria-expanded': 'false', 'aria-controls': picker.id,
-        onclick: () => {
-          picker.hidden = !picker.hidden;
-          toggle.setAttribute('aria-expanded', String(!picker.hidden));
-          if (!picker.hidden) picker.focus();
-        },
-      }, label);
       slider.disabled = !target;
       slider.setAttribute('aria-label', label);
-      slider.addEventListener('input', () => {
-        setEffort(state, c, action, slider.valueAsNumber);
+      const change = (share: number) => {
+        setEffort(state, c, action, share);
         updateEffort();
         save();
-      });
+      };
+      slider.addEventListener('input', () => change(slider.valueAsNumber));
+      const step = (delta: number) => h('button', {
+        type: 'button', disabled: !target,
+        'aria-label': delta < 0 ? tr('{0}: уменьшить на 5 п. п.', label) : tr('{0}: увеличить на 5 п. п.', label),
+        onclick: () => change(focus[action] + delta),
+      }, delta < 0 ? '−' : '+');
       return h('div', { class: 'effort-row' },
-        h('div', { class: 'effort-heading' }, toggle, target ? h('b', {}, target.label) : null, value),
-        picker, slider, target && status ? h('small', {}, status) : null);
+        h('div', { class: 'effort-heading' }, h('label', { for: picker.id }, label), value),
+        picker, h('div', { class: 'effort-input' }, step(-5), slider, step(5)),
+        target && status ? h('small', {}, status) : null);
     };
     const places = huntTargets(state).filter(b => huntStories(c, b).length)
       .map(b => ({ value: String(b.id), label: buildingName(state, c, b.id) }));
@@ -90,7 +88,7 @@ export function editorialView(state: GameState, c: Content, distortion: number,
       .map(d => ({ value: d.id, label: personName(c, d.id) }));
     section.append(
       h('h3', {}, tr('Усилия редакции')),
-      h('p', { class: 'effort-note' }, tr('Распределите 100% усилий. Остаток идёт на локальные новости.')),
+      h('p', { class: 'effort-note' }, tr('Выберите цель и меняйте долю ползунком или кнопками − и +. Остаток идёт на локальные новости.')),
       h('div', { class: 'effort-row' }, h('div', { class: 'effort-heading' }, h('b', {}, tr('Искать локальные новости')), local)),
       targetRow('hunt', tr('Травить'), tr('Выберите место для травли'), String(state.hunt?.building ?? ''), places,
         id => selectHunt(state, c, id === '' ? null : Number(id))),
@@ -103,10 +101,9 @@ export function editorialView(state: GameState, c: Content, distortion: number,
       if (state.desk?.phase === 'edit') track('editorial_focus_applied', {
         local_effort: 100 - focus.hunt - focus.dig, hunt_effort: focus.hunt, investigation_effort: focus.dig,
       });
-    }));
+    }, !!offer), ...(offer ? [h('p', { class: 'effort-note' }, tr('Перед поиском выберите улучшение школы.'))] : []));
   } else {
     section.append(h('h3', {}, tr('Главная новость')));
-    if (desk.filler) section.append(h('p', {}, tr('Готовых материалов нет. Сегодня печатаем дежурную заметку.')));
     for (const candidate of state.hand) {
       if (candidate.uid !== desk.lead) section.append(button(storyTitle(c, candidate, 0), () => { desk.lead = candidate.uid; }));
     }
@@ -122,6 +119,7 @@ export function editorialView(state: GameState, c: Content, distortion: number,
   return h('section', { class: 'editorial-desk' }, section,
     h('aside', { class: 'desk-ledger' }, h('h3', { class: 'section' }, tr('Школы газеты')),
       h('p', { class: 'school-note' }, tr('За каждый уровень выберите одну из двух карт школы.')), ...progress,
-      owned.length ? h('details', {}, h('summary', {}, tr('Улучшения газеты · {0}', owned.length)),
-        h('div', { class: 'school-pair' }, ...owned.map(id => upgradeCard(id, null)))) : null));
+      award,
+      owned.length ? h('h4', {}, tr('Улучшения газеты · {0}', owned.length)) : null,
+      owned.length ? h('div', { class: 'school-pair' }, ...owned.map(id => upgradeCard(id, null))) : null));
 }

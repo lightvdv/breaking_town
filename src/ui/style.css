@@ -8201,13 +8201,16 @@ button.camp-ties {
 .desk-work, .desk-ledger { min-width: 0; }
 .desk-ledger { padding-left: 14px; border-left: 1px solid var(--paper-ink); }
 .desk-work > h3, .desk-ledger > h3 { margin: 0 0 8px; border-bottom: 2px solid var(--paper-ink); }
-.effort-row select[hidden] { display: none; }
 .effort-note { margin: 8px 0; }
 .effort-row { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px dotted var(--paper-ink); }
 .effort-heading { display: flex; align-items: center; gap: 8px; }
+.effort-heading label { font-weight: bold; }
 .effort-value { margin-inline-start: auto; font-variant-numeric: tabular-nums; font-weight: bold; }
 .effort-row select, .effort-row input { width: 100%; min-width: 0; }
-.effort-row input { margin: 0; accent-color: var(--paper-ink); }
+.effort-row select, .effort-input button { min-height: 44px; }
+.effort-input { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+.effort-input button { font-size: 1.2rem; }
+.effort-row input { margin: 0; min-height: 44px; accent-color: var(--paper-ink); touch-action: none; }
 .effort-row input:disabled { opacity: .38; }
 .desk-work > button { margin: 6px 4px 4px 0; }
 .desk-ledger .event-bar { grid-template-columns: 1fr auto; margin: 8px 0; gap: 2px 8px; }

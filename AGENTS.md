@@ -57,6 +57,8 @@ Always work on `master`: at the start of a session check it out and pull it (`gi
 
 End every final response about this project with a link to the [dev build on GitHub Pages](https://lightvdv.github.io/breaking_town/dev/), including when the task did not change the game.
 
+For now, focus development and testing on the responsive web version, including mobile browsers. Defer the dedicated fullscreen version until the user asks for it.
+
 ## Source of truth
 
 [CONCEPT.md](CONCEPT.md) (in Russian) is the authoritative spec and is meant to drive code, content and art generation. Read it before implementing anything. Its rules are mandatory unless the user says otherwise; numbers marked «стартовые» are initial balance values and belong in JSON, not code. Keep CONCEPT.md updated when the user changes the design — it should describe the game only (no market analysis or other side material).

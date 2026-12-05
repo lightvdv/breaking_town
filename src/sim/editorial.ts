@@ -1,4 +1,6 @@
 import { chance, pick } from './rng';
+import { huntTargets, huntTemplates, startHunt, endHunt } from './hunt';
+import { scopeOf } from './reporters';
 import type { CardInstance, CardTemplate, Content, GameState, TruthLevel } from './types';
 
 export const beats = ['facts', 'tabloid', 'investigation'] as const;
@@ -24,6 +26,13 @@ interface Assignment {
   author: string;
 }
 
+interface EditorialFocus {
+  hunt: number;
+  dig: number;
+  target: string | null;
+  progress: number;
+}
+
 export interface EditorialDesk {
   phase: 'assign' | 'edit';
   offers: SchoolOffer[];
@@ -34,13 +43,16 @@ export interface EditorialDesk {
   byline: Record<number, Beat>;
   filler: boolean;
   lead: number | null;
+  focus: EditorialFocus;
 }
+
+const newFocus = (): EditorialFocus => ({ hunt: 0, dig: 0, target: null, progress: 0 });
 
 export function newDesk(): EditorialDesk {
   return {
     phase: 'assign', offers: [], points: { facts: 0, tabloid: 0, investigation: 0 },
     levels: { facts: 0, tabloid: 0, investigation: 0 }, jobs: [], events: [],
-    byline: {}, filler: false, lead: null,
+    byline: {}, filler: false, lead: null, focus: newFocus(),
   };
 }
 
@@ -71,7 +83,9 @@ export function advanceSchools(state: GameState): void {
 
 export function restoreSchools(state: GameState): void {
   const desk = state.desk;
-  if (!desk || desk.offers) return;
+  if (!desk) return;
+  desk.focus ??= newFocus();
+  if (desk.offers) return;
   desk.offers = [];
   for (const beat of beats) {
     for (let level = 1; level <= desk.levels[beat]; level++) offerCards(state, beat, level);
@@ -87,19 +101,60 @@ export function chooseUpgrade(state: GameState, id: string): void {
   desk.offers.shift();
 }
 
-export function authorFor(state: GameState, beat: Beat): string {
-  return state.desk!.levels[beat] ? specialists[beat] : 'petrova';
+export function huntStories(c: Content, target: GameState['buildings'][number]): CardTemplate[] {
+  return huntTemplates(c, target, t => !t.conflict && (t.source === 'rumor' || t.source === 'fact'));
 }
 
-export function duration(state: GameState, beat: Beat): number {
-  return beat === 'investigation' ? Math.max(1, 3 - state.desk!.levels[beat]) : 1;
+export function digStories(state: GameState, c: Content, target: string | null): CardTemplate[] {
+  if (!target) return [];
+  const person = state.defenders.some(d => d.id === target);
+  return c.cards.filter(t => t.source === 'investigation' && (person ? t.person : t.target === target && !t.person));
 }
 
-export function assign(state: GameState, beat: Beat): void {
+export function editorialFocus(state: GameState, c: Content): EditorialFocus {
   const desk = state.desk!;
-  const author = authorFor(state, beat);
-  if (state.outcome || desk.phase !== 'assign' || desk.offers.length || desk.jobs.some(j => j.author === author)) return;
-  desk.jobs.push({ beat, author, started: state.turn, due: state.turn + duration(state, beat) - 1 });
+  const focus = desk.focus ??= newFocus();
+  const place = state.hunt && state.buildings[state.hunt.building];
+  if (!place?.open || !huntStories(c, place).length) focus.hunt = 0;
+  if (focus.target && !digStories(state, c, focus.target).length) {
+    focus.target = null;
+    focus.dig = focus.progress = 0;
+  }
+  return focus;
+}
+
+export function setEffort(state: GameState, c: Content, action: 'hunt' | 'dig', share: number): void {
+  const desk = state.desk;
+  if (!desk || state.outcome || desk.offers.length || desk.phase !== 'assign' || !Number.isFinite(share)) return;
+  const focus = editorialFocus(state, c);
+  if (action === 'hunt' ? !state.hunt : !focus.target) return;
+  const other = action === 'hunt' ? focus.dig : focus.hunt;
+  focus[action] = Math.min(100 - other, Math.max(0, Math.round(share)));
+}
+
+export function selectHunt(state: GameState, c: Content, target: number | null): void {
+  const desk = state.desk;
+  if (!desk || state.outcome || desk.offers.length || desk.phase !== 'assign') return;
+  const place = target === null ? null : huntTargets(state).find(b => b.id === target);
+  if (target !== null && (!place || !huntStories(c, place).length)) return;
+  const focus = editorialFocus(state, c);
+  if (state.hunt?.building !== target) endHunt(state);
+  if (place) {
+    startHunt(state, place.id);
+    setEffort(state, c, 'hunt', focus.hunt || 10);
+  } else focus.hunt = 0;
+}
+
+export function selectDig(state: GameState, c: Content, target: string | null): void {
+  const desk = state.desk;
+  if (!desk || state.outcome || desk.offers.length || desk.phase !== 'assign') return;
+  if (target !== null && !digStories(state, c, target).length) return;
+  const focus = editorialFocus(state, c);
+  if (focus.target === target) return;
+  focus.target = target;
+  focus.progress = 0;
+  if (target) setEffort(state, c, 'dig', focus.dig || 10);
+  else focus.dig = 0;
 }
 
 function material(state: GameState, tpl: CardTemplate, author: string): CardInstance {
@@ -112,19 +167,68 @@ export function prepareIssue(state: GameState, c: Content): void {
   if (state.outcome || desk.offers.length || desk.phase !== 'assign') return;
   const ready: CardInstance[] = [];
   desk.byline = {};
+  const add = (card: CardInstance, beat: Beat) => {
+    ready.push(card);
+    desk.byline[card.uid] = beat;
+  };
+  const write = (tpl: CardTemplate, beat: Beat, building?: number) => {
+    const card = material(state, tpl, 'petrova');
+    card.tier = beat === 'investigation' || desk.levels[beat] >= 2 ? 2 : 1;
+    card.building = building;
+    add(card, beat);
+    return card;
+  };
+
+  const focus = editorialFocus(state, c);
+  const place = state.hunt && state.buildings[state.hunt.building];
+  if (place?.open && focus.hunt > 0 && chance(state.rng, focus.hunt / 100)) {
+    const pool = huntStories(c, place);
+    const oldest = Math.min(...pool.map(t => state.lastSeen[t.id] ?? -Infinity));
+    const tpl = pick(state.rng, pool.filter(t => (state.lastSeen[t.id] ?? -Infinity) === oldest));
+    state.lastSeen[tpl.id] = state.turn;
+    write(tpl, 'tabloid', place.id);
+  }
+
+  const local = 100 - focus.hunt - focus.dig;
+  if (local > 0 && chance(state.rng, local / 100)) {
+    const event = desk.events.find(card => card.scope === 'local' && !ready.some(found => found.templateId === card.templateId));
+    if (event) {
+      event.tier = desk.levels.facts >= 2 ? 2 : 1;
+      add(event, 'facts');
+    }
+    else {
+      const pool = c.cards.filter(t => t.source === 'fact' && scopeOf(t) === 'local' && !t.person && !t.conflict &&
+        !t.arc && !t.response && !ready.some(card => card.templateId === t.id) &&
+        (!t.requires || state.buildings.some(b => b.open && b.type === t.requires)));
+      if (pool.length) {
+        const tpl = pick(state.rng, pool);
+        write(tpl, 'facts', state.buildings.find(b => b.open && b.type === tpl.requires)?.id);
+      }
+    }
+  }
+
+  focus.progress += focus.dig;
+  if (focus.target && focus.progress >= 100) {
+    const tpl = pick(state.rng, digStories(state, c, focus.target));
+    const card = write(tpl, 'investigation');
+    if (tpl.person) card.person = focus.target;
+    focus.progress -= 100;
+  }
+
+  // Finish timed assignments carried over from saves made before editorial focus.
   for (const job of desk.jobs.filter(j => j.due <= state.turn)) {
     const level = Math.min(2, desk.levels[job.beat]);
     if (!chance(state.rng, [0.76, 0.9, 1][level])) continue;
     const source = job.beat === 'facts' ? 'fact' : job.beat === 'tabloid' ? 'rumor' : 'investigation';
     const pool = c.cards.filter(t => t.source === source && !t.person && !t.conflict && !t.arc && !t.response &&
+      !ready.some(card => card.templateId === t.id) &&
       (!t.requires || state.buildings.some(b => b.open && b.type === t.requires)));
-    const event = job.beat === 'facts' && desk.events.shift();
+    const event = job.beat === 'facts' && desk.events.find(card => !ready.some(found => found.uid === card.uid));
     if (!event && !pool.length) continue;
     const card = event || material(state, pick(state.rng, pool), job.author);
     card.reporterId = job.author;
     card.tier = job.beat === 'investigation' || level === 2 ? 2 : 1;
-    ready.push(card);
-    desk.byline[card.uid] = job.beat;
+    add(card, job.beat);
   }
   desk.jobs = desk.jobs.filter(j => j.due > state.turn);
   desk.filler = ready.length === 0;

@@ -1,12 +1,14 @@
-import { ASSET_BASE } from '../assets';
 import { tr } from '../i18n';
-import { assign, authorFor, beats, duration, chooseUpgrade, prepareIssue, thresholds, schoolCards, type Beat } from '../sim/editorial';
+import { track } from './analytics';
+import { beats, chooseUpgrade, digStories, editorialFocus, huntStories, prepareIssue, selectDig, selectHunt, setEffort, thresholds, schoolCards, type Beat } from '../sim/editorial';
+import { huntTargets } from '../sim/hunt';
+import { buildingName } from '../sim/lookup';
 import { cardTruth, storyTitle } from '../sim/news';
 import type { CardInstance, Content, GameState } from '../sim/types';
-import { h } from './dom';
+import { h, select } from './dom';
+import { personName } from './resistance';
 
 const names = () => ({ facts: tr('Школа факта'), tabloid: tr('Жёлтая пресса'), investigation: tr('Расследования') });
-const tasks = () => ({ facts: tr('Проверить городские события'), tabloid: tr('Собрать слухи'), investigation: tr('Разобрать досье') });
 const training = () => ({
   facts: tr('Печатайте правду.'),
   tabloid: tr('Публикуйте слухи или искажайте материал.'),
@@ -14,10 +16,9 @@ const training = () => ({
 });
 
 export function editorialView(state: GameState, c: Content, distortion: number,
-  refresh: () => void, article: (card: CardInstance) => HTMLElement,
+  refresh: () => void, save: () => void, article: (card: CardInstance) => HTMLElement,
   upgradeCard: (id: string, foot: HTMLElement | null) => HTMLElement): HTMLElement {
   const desk = state.desk!;
-  const author = (id: string) => c.reporters.find(r => r.id === id)!.name;
   const button = (label: string, action: () => void, disabled = false) =>
     h('button', { disabled, onclick: () => { action(); refresh(); } }, label);
   const offer = desk.offers[0];
@@ -38,18 +39,71 @@ export function editorialView(state: GameState, c: Content, distortion: number,
   });
   const section = h('section', { class: 'desk-work' });
   if (desk.phase === 'assign') {
-    section.append(h('h3', {}, tr('Поручения на сегодня')));
-    for (const beat of beats) {
-      const id = authorFor(state, beat);
-      const busy = desk.jobs.some(j => j.author === id);
-      section.append(h('div', { class: 'assignment-row' },
-        h('img', { class: 'portrait', src: ASSET_BASE + 'sprites/reporters/' + id + '.png', alt: '', width: 40, height: 40 }),
-        h('div', {}, h('b', {}, tasks()[beat]), h('small', {}, tr('{0} · {1} · дн. {2}', author(id), names()[beat], duration(state, beat)))),
-        button(tr('Поручить'), () => assign(state, beat), busy)));
-    }
-    for (const job of desk.jobs) section.append(h('p', {}, tr('{0} — {1}. К выпуску № {2}', author(job.author), tasks()[job.beat], job.due),
-      job.started === state.turn ? button(tr('Отозвать'), () => { desk.jobs = desk.jobs.filter(j => j !== job); }) : null));
-    section.append(button(tr('Перейти к редактуре'), () => prepareIssue(state, c)));
+    const focus = editorialFocus(state, c);
+    const local = h('output', { class: 'effort-value' });
+    const controls = {
+      hunt: { slider: h('input', { type: 'range', min: 0 }), value: h('output', { class: 'effort-value' }) },
+      dig: { slider: h('input', { type: 'range', min: 0 }), value: h('output', { class: 'effort-value' }) },
+    };
+    const updateEffort = () => {
+      local.textContent = `${100 - focus.hunt - focus.dig}%`;
+      controls.hunt.slider.max = String(100 - focus.dig);
+      controls.dig.slider.max = String(100 - focus.hunt);
+      for (const action of ['hunt', 'dig'] as const) {
+        controls[action].slider.value = String(focus[action]);
+        controls[action].value.textContent = `${focus[action]}%`;
+        controls[action].slider.setAttribute('aria-valuetext', `${focus[action]}%`);
+      }
+    };
+    const targetRow = (action: 'hunt' | 'dig', label: string, prompt: string, selected: string,
+      choices: { value: string; label: string }[], choose: (value: string) => void, status?: string) => {
+      const target = choices.find(choice => choice.value === selected);
+      const { slider, value } = controls[action];
+      const picker = select([{ value: '', label: target ? tr('Снять цель') : prompt, disabled: !target }, ...choices],
+        selected, id => { choose(id); refresh(); });
+      picker.hidden = true;
+      picker.id = `desk-${action}-target`;
+      picker.setAttribute('aria-label', prompt);
+      const toggle = h('button', {
+        disabled: !choices.length, 'aria-expanded': 'false', 'aria-controls': picker.id,
+        onclick: () => {
+          picker.hidden = !picker.hidden;
+          toggle.setAttribute('aria-expanded', String(!picker.hidden));
+          if (!picker.hidden) picker.focus();
+        },
+      }, label);
+      slider.disabled = !target;
+      slider.setAttribute('aria-label', label);
+      slider.addEventListener('input', () => {
+        setEffort(state, c, action, slider.valueAsNumber);
+        updateEffort();
+        save();
+      });
+      return h('div', { class: 'effort-row' },
+        h('div', { class: 'effort-heading' }, toggle, target ? h('b', {}, target.label) : null, value),
+        picker, slider, target && status ? h('small', {}, status) : null);
+    };
+    const places = huntTargets(state).filter(b => huntStories(c, b).length)
+      .map(b => ({ value: String(b.id), label: buildingName(state, c, b.id) }));
+    const groups = c.groups.filter(g => digStories(state, c, g.id).length).map(g => ({ value: g.id, label: g.name }));
+    const defenders = state.defenders.filter(d => digStories(state, c, d.id).length)
+      .map(d => ({ value: d.id, label: personName(c, d.id) }));
+    section.append(
+      h('h3', {}, tr('Усилия редакции')),
+      h('p', { class: 'effort-note' }, tr('Распределите 100% усилий. Остаток идёт на локальные новости.')),
+      h('div', { class: 'effort-row' }, h('div', { class: 'effort-heading' }, h('b', {}, tr('Искать локальные новости')), local)),
+      targetRow('hunt', tr('Травить'), tr('Выберите место для травли'), String(state.hunt?.building ?? ''), places,
+        id => selectHunt(state, c, id === '' ? null : Number(id))),
+      targetRow('dig', tr('Копать'), tr('Выберите, на кого искать компромат'), focus.target ?? '', [...groups, ...defenders],
+        id => selectDig(state, c, id || null), tr('Компромат собран на {0}%', focus.progress)),
+    );
+    updateEffort();
+    section.append(button(tr('Перейти к редактуре'), () => {
+      prepareIssue(state, c);
+      if (state.desk?.phase === 'edit') track('editorial_focus_applied', {
+        local_effort: 100 - focus.hunt - focus.dig, hunt_effort: focus.hunt, investigation_effort: focus.dig,
+      });
+    }));
   } else {
     section.append(h('h3', {}, tr('Главная новость')));
     if (desk.filler) section.append(h('p', {}, tr('Готовых материалов нет. Сегодня печатаем дежурную заметку.')));

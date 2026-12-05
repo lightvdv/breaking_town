@@ -1,4 +1,5 @@
 import { editorialView } from './editorial';
+import { selectDig } from '../sim/editorial';
 import { LANGS, lang, quoted, tr } from '../i18n';
 import { chooseLang } from '../lang';
 import { gameProps, initAnalytics, sendFeedback, setAnalytics, track, trackLeave, trackTurn } from './analytics';
@@ -1513,7 +1514,8 @@ export function mountApp(root: HTMLElement, base: Content): void {
 
   /** Top panel: three resources with icons (CONCEPT.md §7.3, §10.3); everything else lives in the debug menu. */
   function renderHud(): void {
-    hudTeam.hidden = tabTeam.hidden = !modalUnlocked('team');
+    tabTeam.hidden = !modalUnlocked('team');
+    hudTeam.hidden = !!state.desk || tabTeam.hidden;
     hudShop.hidden = tabCards.hidden = !modalUnlocked('shop');
     tabSummary.hidden = !modalUnlocked('readers');
     tabCash.hidden = !modalUnlocked('cash');
@@ -1576,8 +1578,8 @@ export function mountApp(root: HTMLElement, base: Content): void {
     };
     const waiting = state.shopOffer.length > 0 && !state.shopPicks;
     badge(tabCards, waiting && !state.outcome ? '!' : null);
-    badge(tabTeam, `${state.reporters.length}`);
-    tabTeam.classList.toggle('busy', searching);
+    badge(tabTeam, state.desk ? null : `${state.reporters.length}`);
+    tabTeam.classList.toggle('busy', !state.desk && searching);
     const cashReady = cashMoves(state, c).filter((x) => !cashBlock(state, c, x.id)).length;
     badge(tabCash, cashReady && !state.outcome ? String(cashReady) : null);
     for (const [t, ids] of [
@@ -2359,12 +2361,13 @@ export function mountApp(root: HTMLElement, base: Content): void {
       h('div', { class: 'relations-box' }, chart, changes.length ? h('div', { class: 'rel-changes' }, ...changes) : null),
       state.reconciliation ? h('p', { class: 'hint-line' }, tr('☮ Мэрия мирит: {0}.', pairNames(state.reconciliation.pair, tr(' и ')))) : null,
       // A group picked on the circle: dig dirt on it from here (CONCEPT.md §3.3а).
-      relFocus && !state.outcome
+      relFocus && !state.outcome && (!state.desk || state.desk.phase === 'assign')
         ? h(
             'button',
             {
               class: 'dig-btn',
               onclick: () => {
+                if (state.desk) selectDig(state, c, relFocus);
                 digTarget = relFocus;
                 error = '';
                 openModal('dig');
@@ -2407,7 +2410,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     const p = previewPublication(state, c, mods, { cardUid: card.uid, placement: d.placement, distortion: d.distortion });
     const audience = tpl.audience?.length ? tpl.audience.map((g) => groupOf(c, g).name.toLowerCase()).join(', ') : tr('все жители');
     const investigation = tpl.source === 'investigation';
-    const target = tpl.target ? groupOf(c, tpl.target).name : '';
+    const target = card.person ? personName(c, card.person) : tpl.target ? groupOf(c, tpl.target).name : '';
     const reporter = reporterOf(c, card.reporterId);
     const open = details.has(card.uid);
     // Distortion raises the tier, and the item restyles itself at once (CONCEPT.md §3.1).
@@ -2616,7 +2619,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
       .join(' ');
     const children: (HTMLElement | null)[] = [
       investigation ? h('div', { class: 'kicker' }, tr('Расследование · эксклюзив · {0}', target.toLowerCase())) : null,
-      card.expert ? h('div', { class: 'kicker expert-kicker', title: tr('Событие по специальности репортёра: на уровень сильнее') }, tr('Эксклюзив · {0} знает тему', reporter.name)) : null,
+      card.expert && !state.desk ? h('div', { class: 'kicker expert-kicker', title: tr('Событие по специальности репортёра: на уровень сильнее') }, tr('Эксклюзив · {0} знает тему', reporter.name)) : null,
       pair ? h('div', { class: `kicker conflict-kicker level-${tensionLevel(c, state.tension[pair])}` }, tr('Конфликт · {0}', pairNames)) : null,
       tpl.source === 'offer' ? h('div', { class: 'kicker offer-kicker' }, tr('Документы от анонима · подлинность не проверена')) : null,
       brokenDeal ? h('div', { class: 'kicker deal-kicker' }, tr('Нарушит сделку «{0}»', offerOf(c, brokenDeal.id).title)) : null,
@@ -2662,7 +2665,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
       h(
         'div',
         { class: 'news-foot' },
-        h('span', { class: 'byline' }, portrait(reporter.id, 'mini-portrait'), reporter.name),
+        state.desk ? null : h('span', { class: 'byline' }, portrait(reporter.id, 'mini-portrait'), reporter.name),
         h(
           'span',
           { class: 'news-tools' },
@@ -2736,7 +2739,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
       );
     }
     // One target at a time: while a hunt runs, other places get no button (CONCEPT.md §3.6а).
-    if (!x.open || x.jobs === 0 || state.outcome || state.hunt) return null;
+    if (state.desk || !x.open || x.jobs === 0 || state.outcome || state.hunt) return null;
     return h(
       'button',
       {
@@ -2864,12 +2867,13 @@ export function mountApp(root: HTMLElement, base: Content): void {
           ),
           inv
             ? h('span', { class: 'dig-progress' }, tr('Копает {0} · {1}/{2}', reporterOf(c, inv.reporterId).name.split(' ').pop() ?? '', inv.total - inv.turnsLeft, inv.total))
-            : h(
+            : (!state.desk || state.desk.phase === 'assign') && h(
                 'button',
                 {
                   class: 'primary defender-dig',
                   'data-tut': 'dig',
                   onclick: () => {
+                    if (state.desk) selectDig(state, c, d.id);
                     digTarget = d.id;
                     openModal('dig');
                   },
@@ -3035,7 +3039,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
       issueNo.textContent = tr('Выпуск № {0}', state.turn);
       circulation.textContent = tr('Тираж: {0}', readerCount(state));
       todayLine.textContent = desk.phase === 'assign' ? tr('Редакторский стол') : tr('Главная новость');
-      deskPanel.replaceChildren(editorialView(state, c, distortion, render, card => {
+      deskPanel.replaceChildren(editorialView(state, c, distortion, render, saveSoon, card => {
         const { cls, children } = newsContent(card, getModifiers(state, c), 2);
         return h('article', { class: cls }, ...children);
       }, (id, foot) => cardFace(c.upgrades.find(u => u.id === id)!, { level: state.collection?.[id] ?? 1, foot })));
@@ -4144,7 +4148,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
           ? null
           : x.id === target
             ? h('button', { class: 'ghost', onclick: actNow(() => endHunt(state)) }, tr('Прекратить'))
-            : target === undefined
+            : target === undefined && !state.desk
               ? h('button', { class: 'hunt-chip', title: tr('Бить по этому месту день за днём: люди его обходят, работники уходят, и оно закрывается'), onclick: actNow(() => startHunt(state, x.id)) }, tr('🎯 Травить'))
               : null;
       return h(
@@ -4207,8 +4211,9 @@ export function mountApp(root: HTMLElement, base: Content): void {
           'button',
           {
             class: 'dig-btn',
-            disabled: !!state.outcome,
+            disabled: !!state.outcome || state.desk?.phase === 'edit',
             onclick: () => {
+              if (state.desk) selectDig(state, c, g.id);
               digTarget = g.id;
               error = '';
               openModal('dig');
@@ -4797,9 +4802,9 @@ export function mountApp(root: HTMLElement, base: Content): void {
     levelBump = level === null || shownLevel === null || level === shownLevel ? '' : level > shownLevel ? 'bump-up' : 'bump-down';
     shownLevel = level;
     renderHud();
-    reporterBar.render(state, repStatus, searching);
+    if (!state.desk) reporterBar.render(state, repStatus, searching);
     // A promoted reporter's portrait celebrates once the day's search is over (CONCEPT.md §3.3б).
-    if (report && !searching && !busy && promotedTurn !== report.turn) {
+    if (!state.desk && report && !searching && !busy && promotedTurn !== report.turn) {
       promotedTurn = report.turn;
       reporterBar.celebrate(report.staff.levelUps);
       if (report.staff.levelUps.length) sound.play('chime');
@@ -5569,9 +5574,10 @@ export function mountApp(root: HTMLElement, base: Content): void {
   function howtoContent(): HTMLElement[] {
     if (state.desk) return [
       h('h3', {}, tr('Редакторский стол')),
-      h('p', {}, tr('Отправьте автора проверять события, собирать слухи или вести расследование. Занятый автор вернётся к указанному выпуску.')),
-      h('p', {}, tr('Выберите одну главную новость и её заголовок. Если никто ничего не нашёл, выпустите дежурную заметку.')),
-      h('p', {}, tr('Каждый уровень школы даёт выбор из двух карт. На первом уровне к редакции присоединяется специалист.')),
+      h('p', {}, tr('Выберите место для травли или цель расследования и выделите им долю усилий. Остаток идёт на локальные новости. Доля поиска определяет шанс найти материал сегодня.')),
+      h('p', {}, tr('В расследовании усилия суммируются изо дня в день. На 100% редакция получает компромат. Смена цели обнуляет прогресс.')),
+      h('p', {}, tr('Выберите одну главную новость и её подачу. Если материалов нет, выпустите дежурную заметку.')),
+      h('p', {}, tr('Каждый уровень школы даёт выбор из двух карт.')),
     ];
     const icon = (src: string) => h('img', { src: `${assetBase}sprites/${src}.png`, alt: '', width: 32, height: 32 });
     const block = (src: string, title: string, ...text: (string | HTMLElement)[]) =>

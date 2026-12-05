@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content';
 import { createGame, playTurn } from '../src/sim/game';
-import { advanceSchools, assign, chooseUpgrade, prepareIssue, schoolCards, restoreSchools } from '../src/sim/editorial';
+import { advanceSchools, chooseUpgrade, editorialFocus, prepareIssue, schoolCards, restoreSchools, selectDig, selectHunt, setEffort } from '../src/sim/editorial';
 import { createRng } from '../src/sim/rng';
 
 describe('editorial desk', () => {
@@ -25,16 +25,17 @@ describe('editorial desk', () => {
     expect(state.upgrades).toHaveLength(4);
   });
 
-  it('carries an investigation through two filler issues and reload, then unlocks a specialist', () => {
+  it('accumulates effort across issues and reload, then offers cards for publishing targeted dirt', () => {
     let state = createGame(content, 111, 'destroy', 'normal', { editorial: true });
-    assign(state, 'investigation');
-    assign(state, 'facts');
-    expect(state.desk!.jobs).toHaveLength(1);
-    for (let day = 1; day <= 3; day++) {
+    selectDig(state, content, 'pensioners');
+    setEffort(state, content, 'dig', 50);
+    for (let day = 1; day <= 2; day++) {
       state = JSON.parse(JSON.stringify(state));
-      state.rng = createRng(1);
+      state.rng = createRng(1); // No local find at 50%.
       prepareIssue(state, content);
-      expect(state.desk!.filler).toBe(day < 3);
+      expect(state.desk!.filler).toBe(day === 1);
+      expect(state.desk!.focus.progress).toBe(day === 1 ? 50 : 0);
+      if (day === 2) expect(content.cards.find(t => t.id === state.hand[0].templateId)?.target).toBe('pensioners');
       const uid = state.desk!.lead!;
       prepareIssue(state, content);
       expect(state.desk!.lead).toBe(uid);
@@ -56,9 +57,21 @@ describe('editorial desk', () => {
       expect(state.upgrades).toContain(offer.cards[1]);
       expect(state.upgrades).not.toContain(offer.cards[0]);
     }
-    assign(state, 'facts');
-    assign(state, 'investigation');
-    expect(state.desk!.jobs).toHaveLength(2);
-    expect(state.desk!.jobs[1].author).toBe('lebedev');
+  });
+
+  it('caps efforts at 100% and searches the selected workplace', () => {
+    const state = createGame(content, 111, 'destroy', 'normal', { editorial: true });
+    const factory = state.buildings.find(b => b.open && b.type === 'factory')!;
+    selectHunt(state, content, factory.id);
+    expect(editorialFocus(state, content).hunt).toBe(10);
+    selectDig(state, content, 'pensioners');
+    setEffort(state, content, 'dig', 95);
+    expect(editorialFocus(state, content).dig).toBe(90);
+    selectDig(state, content, null);
+    setEffort(state, content, 'hunt', 100);
+    prepareIssue(state, content);
+    expect(state.hand).toHaveLength(1);
+    expect(state.hand[0].building).toBe(factory.id);
+    expect(state.desk!.byline[state.hand[0].uid]).toBe('tabloid');
   });
 });

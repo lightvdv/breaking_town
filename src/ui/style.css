@@ -8201,9 +8201,14 @@ button.camp-ties {
 .desk-work, .desk-ledger { min-width: 0; }
 .desk-ledger { padding-left: 14px; border-left: 1px solid var(--paper-ink); }
 .desk-work > h3, .desk-ledger > h3 { margin: 0 0 8px; border-bottom: 2px solid var(--paper-ink); }
-.assignment-row { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px dotted var(--paper-ink); }
-.assignment-row > div { flex: 1; }
-.assignment-row small { display: block; }
+.effort-row select[hidden] { display: none; }
+.effort-note { margin: 8px 0; }
+.effort-row { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px dotted var(--paper-ink); }
+.effort-heading { display: flex; align-items: center; gap: 8px; }
+.effort-value { margin-inline-start: auto; font-variant-numeric: tabular-nums; font-weight: bold; }
+.effort-row select, .effort-row input { width: 100%; min-width: 0; }
+.effort-row input { margin: 0; accent-color: var(--paper-ink); }
+.effort-row input:disabled { opacity: .38; }
 .desk-work > button { margin: 6px 4px 4px 0; }
 .desk-ledger .event-bar { grid-template-columns: 1fr auto; margin: 8px 0; gap: 2px 8px; }
 .desk-ledger .event-track { grid-row: 2; grid-column: 1 / -1; }

@@ -49,7 +49,7 @@ Loading screen (CONCEPT.md §7.3 «Загрузка»): `#boot` in `index.html` 
 
 Open a specific city with `http://localhost:5173/?seed=7` (only for a new game: the UI autosaves to localStorage via `src/ui/save.ts` and resumes the saved game; add `&new` to start over, skipping the title screen). `?debug` adds «Отладка» to the pause menu. Player settings (fast search, no cutscenes, intro seen, difficulty; the game has only the dark look) live apart from the save (`src/ui/settings.ts`). Nothing is saved until a turn has been played (`saveNow` checks `hasGame` and `state.turn > 1`; a loaded save with `turn ≤ 1` is not offered to continue). The opening story plays once, before the first game (`startGame` and the campaign's start → `watchIntro` while `!settings.introSeen`). A save that no longer fits the content (unknown card or reporter ids) is dropped; new `GameState` fields need a default in `loadSave`.
 
-MCP servers for the project are in `.mcp.json` (PixelLab for pixel art). Secrets are never committed: the PixelLab key comes from the `PIXELLAB_API_KEY` environment variable (set it locally and in the cloud environment).
+MCP servers for the project are in `.mcp.json` (PixelLab for pixel art). Use either `PIXELLAB_API_KEY` or the user-provided `PIXEL_LAB` for PixelLab. Direct API calls can read either variable. The MCP configuration reads `PIXELLAB_API_KEY`, so if only `PIXEL_LAB` is set, run `export PIXELLAB_API_KEY="$PIXEL_LAB"` in the shell that launches the MCP client. Keep token values out of the repository and logs.
 
 ## Git workflow
 

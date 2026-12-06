@@ -27,11 +27,11 @@ interface Assignment {
   author: string;
 }
 
+export type EditorialPriority = 'local' | 'hunt' | 'dig';
+
 interface EditorialFocus {
-  hunt: number;
-  dig: number;
+  priority: EditorialPriority;
   target: string | null;
-  progress: number;
 }
 
 export interface EditorialDesk {
@@ -47,7 +47,7 @@ export interface EditorialDesk {
   focus: EditorialFocus;
 }
 
-const newFocus = (): EditorialFocus => ({ hunt: 0, dig: 0, target: null, progress: 0 });
+const newFocus = (): EditorialFocus => ({ priority: 'local', target: null });
 
 export function newDesk(): EditorialDesk {
   return {
@@ -86,6 +86,7 @@ export function restoreSchools(state: GameState): void {
   const desk = state.desk;
   if (!desk) return;
   desk.focus ??= newFocus();
+  desk.focus.priority ??= 'local';
   if (desk.filler && desk.phase === 'edit') {
     const lead = state.hand.find(card => card.uid === desk.lead);
     if (lead) {
@@ -121,24 +122,15 @@ export function digStories(state: GameState, c: Content, target: string | null):
 }
 
 export function editorialFocus(state: GameState, c: Content): EditorialFocus {
-  const desk = state.desk!;
-  const focus = desk.focus ??= newFocus();
-  const place = state.hunt && state.buildings[state.hunt.building];
-  if (!place?.open || !huntStories(c, place).length) focus.hunt = 0;
-  if (focus.target && !digStories(state, c, focus.target).length) {
-    focus.target = null;
-    focus.dig = focus.progress = 0;
-  }
+  const focus = state.desk!.focus;
+  if (focus.target && !digStories(state, c, focus.target).length) focus.target = null;
   return focus;
 }
 
-export function setEffort(state: GameState, c: Content, action: 'hunt' | 'dig', share: number): void {
+export function setEditorialPriority(state: GameState, priority: EditorialPriority): void {
   const desk = state.desk;
-  if (!desk || state.outcome || desk.phase !== 'assign' || !Number.isFinite(share)) return;
-  const focus = editorialFocus(state, c);
-  if (action === 'hunt' ? !state.hunt : !focus.target) return;
-  const other = action === 'hunt' ? focus.dig : focus.hunt;
-  focus[action] = Math.min(100 - other, Math.max(0, Math.round(share)));
+  if (!desk || state.outcome || desk.phase !== 'assign') return;
+  desk.focus.priority = priority;
 }
 
 export function selectHunt(state: GameState, c: Content, target: number | null): void {
@@ -146,24 +138,19 @@ export function selectHunt(state: GameState, c: Content, target: number | null):
   if (!desk || state.outcome || desk.phase !== 'assign') return;
   const place = target === null ? null : huntTargets(state).find(b => b.id === target);
   if (target !== null && (!place || !huntStories(c, place).length)) return;
-  const focus = editorialFocus(state, c);
   if (state.hunt?.building !== target) endHunt(state);
   if (place) {
     startHunt(state, place.id);
-    setEffort(state, c, 'hunt', focus.hunt || 10);
-  } else focus.hunt = 0;
+    desk.focus.priority = 'hunt';
+  }
 }
 
 export function selectDig(state: GameState, c: Content, target: string | null): void {
   const desk = state.desk;
   if (!desk || state.outcome || desk.phase !== 'assign') return;
   if (target !== null && !digStories(state, c, target).length) return;
-  const focus = editorialFocus(state, c);
-  if (focus.target === target) return;
-  focus.target = target;
-  focus.progress = 0;
-  if (target) setEffort(state, c, 'dig', focus.dig || 10);
-  else focus.dig = 0;
+  desk.focus.target = target;
+  if (target) desk.focus.priority = 'dig';
 }
 
 function material(state: GameState, tpl: CardTemplate, author: string): CardInstance {
@@ -190,7 +177,7 @@ export function prepareIssue(state: GameState, c: Content): void {
 
   const focus = editorialFocus(state, c);
   const place = state.hunt && state.buildings[state.hunt.building];
-  if (place?.open && (cashActive(state, 'paparazzi') || (focus.hunt > 0 && chance(state.rng, focus.hunt / 100)))) {
+  if (place?.open && (focus.priority === 'hunt' || cashActive(state, 'paparazzi'))) {
     const pool = huntStories(c, place).filter(t => !ready.some(card => card.templateId === t.id));
     if (pool.length) {
       const oldest = Math.min(...pool.map(t => state.lastSeen[t.id] ?? -Infinity));
@@ -216,15 +203,12 @@ export function prepareIssue(state: GameState, c: Content): void {
       }
     }
   }
-  const local = 100 - focus.hunt - focus.dig;
-  if (local > 0 && chance(state.rng, local / 100)) findLocalNews();
+  if (focus.priority === 'local') findLocalNews();
 
-  focus.progress += focus.dig;
-  if (focus.target && focus.progress >= 100) {
+  if (focus.priority === 'dig' && focus.target) {
     const tpl = pick(state.rng, digStories(state, c, focus.target));
     const card = write(tpl, 'investigation');
     if (tpl.person) card.person = focus.target;
-    focus.progress -= 100;
   }
 
   // Finish timed assignments carried over from saves made before editorial focus.

@@ -575,7 +575,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
     moveMenuFor = null;
     chooserFor = null;
     // Keep the control under the finger mounted until the native input or click event fires.
-    if (!(e.target as Element).closest('.effort-row')) render();
+    if (!(e.target as Element).closest('.priority-option')) render();
   });
   // …and an open luck or nose tip in the reporter window.
   document.addEventListener('pointerdown', (e) => {
@@ -2916,7 +2916,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
       issueNo.textContent = tr('Выпуск № {0}', state.turn);
       circulation.textContent = tr('Тираж: {0}', readerCount(state));
       todayLine.textContent = desk.phase === 'assign' ? tr('Редакторский стол') : tr('Главная новость');
-      deskPanel.replaceChildren(editorialView(state, c, distortion, render, saveSoon, card => {
+      deskPanel.replaceChildren(editorialView(state, c, distortion, render, card => {
         const { cls, children } = newsContent(card, getModifiers(state, c), 2);
         return h('article', { class: cls }, ...children);
       }, (id, foot) => cardFace(c.upgrades.find(u => u.id === id)!, { level: state.collection?.[id] ?? 1, foot })));
@@ -5451,8 +5451,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
   function howtoContent(): HTMLElement[] {
     if (state.desk) return [
       h('h3', {}, tr('Редакторский стол')),
-      h('p', {}, tr('Выберите место для травли или цель расследования и выделите им долю усилий. Остаток идёт на локальные новости. Доля поиска определяет шанс найти материал сегодня.')),
-      h('p', {}, tr('В расследовании усилия суммируются изо дня в день. На 100% редакция получает компромат. Смена цели обнуляет прогресс.')),
+      h('p', {}, tr('Выберите один приоритет: новости города, травля или компромат. Для травли и компромата укажите цель и нажмите «Искать новости».')),
       h('p', {}, tr('Редакция всегда находит хотя бы одну новость. Если целевой поиск ничего не принёс, вы получите локальный материал. Выберите главную новость и её подачу.')),
       h('p', {}, tr('После печати карточка показывает, сколько людей прочли новость и поверили ей. Реакция зависит от доли поверивших в городе. При малом тираже карточка подскажет, как увеличить охват.')),
       h('p', {}, tr('Если главную новость разоблачат, появится особая карточка с охватом, нулём поверивших и потерей репутации.')),

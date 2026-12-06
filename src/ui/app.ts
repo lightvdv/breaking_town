@@ -1105,16 +1105,16 @@ export function mountApp(root: HTMLElement, base: Content): void {
         // Believers and doubters count those who heard it from friends too, so the sum shows both.
         h('span', { class: 'story-read' }, tr('прочитали {0}', p.reached), p.wordOfMouth ? tr(' · ещё {0} узнали от знакомых', p.wordOfMouth) : ''),
         // The reaction follows the story: fear for a harmful one, joy for a good one, a plain fact is just noted.
-        p.believed
+        p.exposed ? h('span', { class: 'story-read' }, tr('Поверили: 0')) : p.believed
           ? summaryChip(
               `${assetBase}sprites/fx/${REACTION_ICON[mood]}.png`,
               mood === 'calm' ? `${p.believed} ${morningLabels.calm}` : tr('{0} поверили и {1}', p.believed, feeling),
               `react-${mood}${reactionGoal(mood)}`,
             )
           : null,
-        p.doubted ? summaryChip(`${assetBase}sprites/fx/${REACTION_ICON.doubted}.png`, `${p.doubted} ${morningLabels.doubted}`, 'react-doubted') : null,
+        !p.exposed && p.doubted ? summaryChip(`${assetBase}sprites/fx/${REACTION_ICON.doubted}.png`, `${p.doubted} ${morningLabels.doubted}`, 'react-doubted') : null,
       ),
-      deeds.length ? h('span', { class: 'story-deeds' }, deeds.join(' · ')) : null,
+      deeds.length ? h('span', { class: 'story-deeds' }, p.exposed ? tr('До разоблачения: {0}', deeds.join(' · ')) : deeds.join(' · ')) : null,
     );
   }
 
@@ -1132,12 +1132,14 @@ export function mountApp(root: HTMLElement, base: Content): void {
     cutscene.hidden = false;
     tooltip.hidden = true;
     cutscene.parentElement!.classList.add('in-cutscene');
-    // The crowd acts out how the main story was taken: believed (scared or happy) or doubted.
-    const reaction = !main || main.believed + main.doubted === 0 ? null : main.believed >= main.doubted ? (main.mood ?? 'scared') : 'doubted';
+    // If the paper was caught, show the readers' final reaction.
+    const reaction = !main || main.believed + main.doubted === 0
+      ? null
+      : main.exposed ? 'outraged' : main.believed >= main.doubted ? (main.mood ?? 'scared') : 'doubted';
     window.setTimeout(() => {
       if (reaction === 'scared') sound.play('crowdScared');
       else if (reaction === 'happy') sound.play('crowdHappy');
-      else if (reaction === 'doubted') sound.play('crowdDoubt');
+      else if (reaction === 'doubted' || reaction === 'outraged') sound.play('crowdDoubt');
     }, 900);
     await scene!.playMorning(main?.building ?? null, reaction);
     cutscene.hidden = true;
@@ -5580,7 +5582,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
       h('p', {}, tr('В расследовании усилия суммируются изо дня в день. На 100% редакция получает компромат. Смена цели обнуляет прогресс.')),
       h('p', {}, tr('Редакция всегда находит хотя бы одну новость. Если целевой поиск ничего не принёс, вы получите локальный материал. Выберите главную новость и её подачу.')),
       h('p', {}, tr('После печати карточка покажет, сколько людей прочли главную новость и сколько из них поверили. События города и полный отчёт находятся в «Подробностях дня».')),
-      h('p', {}, tr('Если главную новость разоблачат, на карточке появятся красный штамп и потеря репутации. Разоблачения других новостей видны под карточкой.')),
+      h('p', {}, tr('Если главную новость разоблачат, появится особая карточка: сколько прочли, ноль поверивших и потеря репутации. Разоблачения других новостей видны под карточкой.')),
       h('p', {}, tr('Каждый уровень школы даёт выбор из двух карт.')),
     ];
     const icon = (src: string) => h('img', { src: `${assetBase}sprites/${src}.png`, alt: '', width: 32, height: 32 });

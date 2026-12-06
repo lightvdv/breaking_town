@@ -24,20 +24,20 @@ export function readerReactionCard(p: PublicationReport, assetBase: string, expo
     tr('Новости поверили почти все'),
   ];
   const number = new Intl.NumberFormat(lang());
+  const art = p.exposed ? 'reader_exposed.webp' : 'reader_reactions.webp';
   return h('section', { class: 'reader-reaction' },
     p.exposed ? h('div', { class: 'reader-reaction-exposure' },
-      h('b', { class: 'reader-reaction-stamp' }, tr('Новость разоблачена')),
+      h('h3', { class: 'reader-reaction-stamp' }, tr('Новость разоблачена')),
       exposure ? h('span', {}, exposureLossLabel(exposure.trustLoss)) : null,
-    ) : null,
-    h('h3', {}, p.reached ? titles[level] : tr('Новость никто не прочитал')),
+    ) : h('h3', {}, p.reached ? titles[level] : tr('Новость никто не прочитал')),
     h('div', {
-      class: 'reader-reaction-art',
+      class: p.exposed ? 'reader-reaction-art exposed' : 'reader-reaction-art',
       'aria-hidden': 'true',
-      style: `background-image: url("${assetBase}sprites/ui/reader_reactions.webp"); --reaction-level: ${level}`,
+      style: `background-image: url("${assetBase}sprites/ui/${art}"); --reaction-level: ${level}`,
     }),
     h('dl', {},
       h('dt', {}, tr('Прочли')), h('dd', {}, number.format(p.reached)),
-      h('dt', {}, tr('Поверили')), h('dd', {}, number.format(p.readerBelieved)),
+      h('dt', {}, tr('Поверили')), h('dd', {}, number.format(p.exposed ? 0 : p.readerBelieved)),
     ),
   );
 }

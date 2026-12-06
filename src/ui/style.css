@@ -1436,6 +1436,11 @@ button.publish.level-3.bump-up {
   background-repeat: no-repeat;
 }
 
+.reader-reaction-art.exposed {
+  background-position: center;
+  background-size: cover;
+}
+
 .reader-reaction dl {
   display: grid;
   grid-template-columns: 1fr auto;

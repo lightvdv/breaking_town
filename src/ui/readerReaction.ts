@@ -21,24 +21,30 @@ export function readerReactionCard(p: PublicationReport, audience: { population:
   const lowAudienceLimit = population * 0.2;
   const lowReach = level === 0 && p.reached < lowAudienceLimit;
   const lowCirculation = lowReach && circulation < lowAudienceLimit;
+  const variant = p.exposed ? 7 : p.reached === 0 ? 0 : lowReach ? 1 : level + 2;
   const titles = [
-    lowReach ? tr('Мало кто прочитал новость') : tr('Мало кто поверил новости'),
+    tr('Новость никто не прочитал'),
+    tr('Мало кто прочитал новость'),
+    tr('Мало кто поверил новости'),
     tr('Новости поверили немногие горожане'),
     tr('Новости поверила примерно половина города'),
     tr('Новости поверило большинство горожан'),
     tr('Новости поверил почти весь город'),
+    tr('Новость разоблачена'),
   ];
   const number = new Intl.NumberFormat(lang());
-  const art = p.exposed ? 'reader_exposed.webp' : 'reader_reactions.webp';
+  const sheet = variant < 4 ? 'reader_reactions_1.webp' : 'reader_reactions_2.webp';
+  const x = variant % 2 === 0 ? '3%' : '97%';
+  const y = variant % 4 < 2 ? '3%' : '97%';
   return h('section', { class: 'reader-reaction' },
     p.exposed ? h('div', { class: 'reader-reaction-exposure' },
-      h('h3', { class: 'reader-reaction-stamp' }, tr('Новость разоблачена')),
+      h('h3', { class: 'reader-reaction-stamp' }, titles[variant]),
       exposure ? h('span', {}, exposureLossLabel(exposure.trustLoss)) : null,
-    ) : h('h3', {}, p.reached ? titles[level] : tr('Новость никто не прочитал')),
+    ) : h('h3', {}, titles[variant]),
     h('div', {
-      class: p.exposed ? 'reader-reaction-art exposed' : 'reader-reaction-art',
+      class: 'reader-reaction-art',
       'aria-hidden': 'true',
-      style: `background-image: url("${assetBase}sprites/ui/${art}"); --reaction-level: ${level}`,
+      style: `background-image: url("${assetBase}sprites/ui/${sheet}"); background-position: ${x} ${y}`,
     }),
     h('dl', {},
       h('dt', {}, tr('Прочли')), h('dd', {}, number.format(p.reached)),

@@ -130,6 +130,7 @@ import {
   type NewsTier,
   type IssueLevel,
   type Reaction,
+  type PublicationReport,
   type PublicationPreview,
   type Requirement,
   type UpgradeDef,
@@ -1011,11 +1012,12 @@ export function mountApp(root: HTMLElement, base: Content): void {
       // player; then reporters look for the next stories.
       const r = report;
       void (async () => {
-        if (scene && (showFirstMorning || !settings.skipCutscenes)) {
-          await playMorning(r, showFirstMorning);
+        const main = leadStory(r.publications);
+        if (main && scene && (showFirstMorning || !settings.skipCutscenes)) {
+          await playMorning(r, main, showFirstMorning);
           if (!settings.skipCutscenes && r.highlights.length) await playCutscene(r.highlights);
         }
-        await showSummary(r);
+        if (main) await showSummary(r, main);
         if (state.outcome) {
           busy = false;
           render();
@@ -1043,19 +1045,18 @@ export function mountApp(root: HTMLElement, base: Content): void {
     `${assetBase}sprites/news/${templateId}${pair && templateOf(c, templateId).conflict === 'any' ? `__${pair[0]}__${pair[1]}` : ''}.png`;
 
   /** The morning after the issue (CONCEPT.md §7.3): the camera flies to where the main story hit. */
-  async function playMorning(r: TurnReport, firstMorning: boolean): Promise<void> {
-    const main = leadStory(r.publications);
+  async function playMorning(r: TurnReport, main: PublicationReport, firstMorning: boolean): Promise<void> {
     cutsceneCaption.className = 'cutscene-caption kind-morning';
     cutsceneCaption.replaceChildren(
       h('span', { class: 'cutscene-kicker' }, tr('Утро · выпуск № {0} · {1}', r.turn, issueLevelLabels[r.issue.level].toLowerCase())),
-      h('b', {}, main ? (firstMorning ? tr('После вашей статьи «{0}»', main.title) : main.title) : tr('Газета не вышла')),
+      h('b', {}, firstMorning ? tr('После вашей статьи «{0}»', main.title) : main.title),
     );
     cutsceneCaption.hidden = false;
     cutscene.hidden = false;
     tooltip.hidden = true;
     cutscene.parentElement!.classList.add('in-cutscene');
     // If the paper was caught, show the readers' final reaction.
-    const reaction = !main || main.believed + main.doubted === 0
+    const reaction = main.believed + main.doubted === 0
       ? null
       : main.exposed ? 'outraged' : main.believed >= main.doubted ? (main.mood ?? 'scared') : 'doubted';
     window.setTimeout(() => {
@@ -1063,15 +1064,14 @@ export function mountApp(root: HTMLElement, base: Content): void {
       else if (reaction === 'happy') sound.play('crowdHappy');
       else if (reaction === 'doubted' || reaction === 'outraged') sound.play('crowdDoubt');
     }, 900);
-    await scene!.playMorning(main?.building ?? null, reaction);
+    await scene!.playMorning(main.building ?? null, reaction);
     cutscene.hidden = true;
     cutscene.parentElement!.classList.remove('in-cutscene');
   }
 
   /** The result card stays open until the player advances. */
-  function showSummary(r: TurnReport): Promise<void> {
-    const main = leadStory(r.publications);
-    const mainExposure = main?.exposed
+  function showSummary(r: TurnReport, main: PublicationReport): Promise<void> {
+    const mainExposure = main.exposed
       ? r.exposures.find(x => x.turn === r.turn && x.cardUid === main.cardUid)
       : undefined;
     return new Promise((done) => {
@@ -1089,16 +1089,14 @@ export function mountApp(root: HTMLElement, base: Content): void {
       };
       const next = h('button', { class: 'primary big summary-next', onclick: finish }, state.outcome ? tr('Чем всё кончилось ▸') : tr('Следующий день ▸'));
       daySummary.replaceChildren(
-        main
-          ? readerReactionCard(main, { population: r.metricsBefore.activeResidents, circulation: r.readers.before }, assetBase, mainExposure)
-          : h('section', { class: 'reader-reaction' }, h('h3', {}, tr('Газета не вышла'))),
+        readerReactionCard(main, { population: r.metricsBefore.activeResidents, circulation: r.readers.before }, assetBase, mainExposure),
         next,
       );
       tooltip.hidden = true;
       daySummary.hidden = false;
       daySummary.scrollTop = 0;
       sound.play('paper');
-      if (main?.exposed) window.setTimeout(() => sound.play('exposed'), 350);
+      if (main.exposed) window.setTimeout(() => sound.play('exposed'), 350);
       document.addEventListener('keydown', onKey);
       next.focus({ preventScroll: true });
     });

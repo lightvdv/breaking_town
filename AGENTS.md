@@ -59,6 +59,8 @@ End every final response about this project with a link to the [dev build on Git
 
 For now, focus development and testing on the responsive web version, including mobile browsers. Defer the dedicated fullscreen version until the user asks for it.
 
+Work on the current editorial-desk game. Scope feature design and verification to it unless the user asks for legacy support.
+
 ## Source of truth
 
 [CONCEPT.md](CONCEPT.md) (in Russian) is the authoritative spec and is meant to drive code, content and art generation. Read it before implementing anything. Its rules are mandatory unless the user says otherwise; numbers marked «стартовые» are initial balance values and belong in JSON, not code. Keep CONCEPT.md updated when the user changes the design — it should describe the game only (no market analysis or other side material).

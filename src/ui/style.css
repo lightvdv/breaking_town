@@ -1401,15 +1401,9 @@ button.publish.level-3.bump-up {
   justify-self: center;
   border: 1px solid var(--paper-ink);
   background-color: #d99538;
-  /* Center each of the five scenes with a small inset to hide the sprite seams. */
-  background-size: 530% auto;
-  background-position: calc(0.7% + 24.65% * var(--reaction-level)) center;
+  /* Inset the viewport slightly inside the selected square of the 2×2 sheet. */
+  background-size: 210% 210%;
   background-repeat: no-repeat;
-}
-
-.reader-reaction-art.exposed {
-  background-position: center;
-  background-size: cover;
 }
 
 .reader-reaction dl {

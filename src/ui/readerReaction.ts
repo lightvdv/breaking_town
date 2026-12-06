@@ -15,10 +15,14 @@ export function exposureLossLabel(loss: number): string {
   return tr('Репутация −{0} п. п.', new Intl.NumberFormat(lang(), { maximumFractionDigits: 1 }).format(loss));
 }
 
-export function readerReactionCard(p: PublicationReport, population: number, assetBase: string, exposure?: ExposedStory): HTMLElement {
+export function readerReactionCard(p: PublicationReport, audience: { population: number; circulation: number }, assetBase: string, exposure?: ExposedStory): HTMLElement {
+  const { population, circulation } = audience;
   const level = readerReactionLevel(population, p.readerBelieved);
+  const lowAudienceLimit = population * 0.2;
+  const lowReach = level === 0 && p.reached < lowAudienceLimit;
+  const lowCirculation = lowReach && circulation < lowAudienceLimit;
   const titles = [
-    tr('Новость почти никого не убедила'),
+    lowReach ? tr('Мало кто прочитал новость') : tr('Мало кто поверил новости'),
     tr('Новости поверили немногие горожане'),
     tr('Новости поверила примерно половина города'),
     tr('Новости поверило большинство горожан'),
@@ -40,5 +44,8 @@ export function readerReactionCard(p: PublicationReport, population: number, ass
       h('dt', {}, tr('Прочли')), h('dd', {}, number.format(p.reached)),
       h('dt', {}, tr('Поверили')), h('dd', {}, number.format(p.exposed ? 0 : p.readerBelieved)),
     ),
+    !p.exposed && lowCirculation
+      ? h('p', { class: 'reader-reaction-tip' }, tr('Увеличьте тираж. Интересные выпуски привлекают новых читателей.'))
+      : null,
   );
 }

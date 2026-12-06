@@ -1430,6 +1430,12 @@ button.publish.level-3.bump-up {
 
 .reader-reaction dd { text-align: end; }
 
+.reader-reaction-tip {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
 .summary-next { align-self: flex-end; }
 
 /* ---------- Relations between groups (CONCEPT.md §5.5) ---------- */

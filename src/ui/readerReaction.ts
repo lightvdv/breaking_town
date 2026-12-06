@@ -25,7 +25,7 @@ export function readerReactionCard(p: PublicationReport, assetBase: string): HTM
     h('div', {
       class: 'reader-reaction-art',
       'aria-hidden': 'true',
-      style: `background-image: url("${assetBase}sprites/ui/reader_reactions.webp"); background-position-x: ${25 * level}%`,
+      style: `background-image: url("${assetBase}sprites/ui/reader_reactions.webp"); --reaction-level: ${level}`,
     }),
     h('dl', {},
       h('dt', {}, tr('Прочли')), h('dd', {}, number.format(p.reached)),

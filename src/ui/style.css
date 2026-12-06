@@ -1401,8 +1401,9 @@ button.publish.level-3.bump-up {
   justify-self: center;
   border: 1px solid var(--paper-ink);
   background-color: #d99538;
-  background-size: 500% auto;
-  background-position-y: center;
+  /* Center each of the five scenes with a small inset to hide the sprite seams. */
+  background-size: 530% auto;
+  background-position: calc(0.7% + 24.65% * var(--reaction-level)) center;
   background-repeat: no-repeat;
 }
 

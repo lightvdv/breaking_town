@@ -2,11 +2,12 @@ import { lang, tr } from '../i18n';
 import type { ExposedStory, PublicationReport } from '../sim/types';
 import { h } from './dom';
 
-function readerReactionLevel(read: number, believed: number): number {
-  if (read === 0 || believed < read * 0.1) return 0;
-  if (believed < read * 0.35) return 1;
-  if (believed < read * 0.6) return 2;
-  if (believed < read * 0.85) return 3;
+function readerReactionLevel(population: number, believed: number): number {
+  const share = population > 0 ? believed / population : 0;
+  if (share < 0.1) return 0;
+  if (share < 0.35) return 1;
+  if (share < 0.6) return 2;
+  if (share < 0.85) return 3;
   return 4;
 }
 
@@ -14,14 +15,14 @@ export function exposureLossLabel(loss: number): string {
   return tr('Репутация −{0} п. п.', new Intl.NumberFormat(lang(), { maximumFractionDigits: 1 }).format(loss));
 }
 
-export function readerReactionCard(p: PublicationReport, assetBase: string, exposure?: ExposedStory): HTMLElement {
-  const level = readerReactionLevel(p.reached, p.readerBelieved);
+export function readerReactionCard(p: PublicationReport, population: number, assetBase: string, exposure?: ExposedStory): HTMLElement {
+  const level = readerReactionLevel(population, p.readerBelieved);
   const titles = [
     tr('Новость почти никого не убедила'),
-    tr('Новости поверили немногие'),
-    tr('Новости поверила примерно половина'),
-    tr('Новости поверило большинство'),
-    tr('Новости поверили почти все'),
+    tr('Новости поверили немногие горожане'),
+    tr('Новости поверила примерно половина города'),
+    tr('Новости поверило большинство горожан'),
+    tr('Новости поверил почти весь город'),
   ];
   const number = new Intl.NumberFormat(lang());
   const art = p.exposed ? 'reader_exposed.webp' : 'reader_reactions.webp';

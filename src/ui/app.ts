@@ -131,7 +131,6 @@ import {
   type IssueLevel,
   type Reaction,
   type PublicationPreview,
-  type PublicationReport,
   type Requirement,
   type UpgradeDef,
   type TurnReport,
@@ -139,7 +138,7 @@ import {
   personOf,
   personTitle,
 } from '../sim';
-import { defenderEffectLine, personAcc, personName, resistanceLines } from './resistance';
+import { defenderEffectLine, personAcc, personName } from './resistance';
 import { h, pct, svg } from './dom';
 import { loadSave, writeSave } from './save';
 import { loadSettings, saveSettings } from './settings';
@@ -165,7 +164,6 @@ import {
   goalTitle,
   goalLine,
   reactionLabels,
-  morningLabels,
   plural,
   scopeLabels,
   tierLabels,
@@ -590,7 +588,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
   });
   // Start-of-turn notice about exposed stories; hovering it shows the cards (CONCEPT.md §7.3).
   // The day's summary after the scenes; it waits for «Следующий день» (CONCEPT.md §7.3).
-  const daySummary = h('section', { class: 'day-summary', hidden: true, role: 'dialog', 'aria-label': tr('Итоги дня') });
+  const daySummary = h('section', { class: 'day-summary', hidden: true, role: 'dialog', 'aria-label': tr('Реакция на новость') });
   // City cutscene before the issue: letterbox bars and a caption of the bright moment (CONCEPT.md §7.3).
   const cutsceneCaption = h('div', { class: 'cutscene-caption' });
   const cutscene = h(
@@ -682,6 +680,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
   /** Reporters show one by one what they found; each found card flies from its reporter into the issue. */
   async function runSearch(): Promise<void> {
     const run = ++searchRun;
+    exposuresSeen = false;
     if (state.desk) {
       issueOpen = true;
       searching = busy = false;
@@ -694,7 +693,6 @@ export function mountApp(root: HTMLElement, base: Content): void {
     // «Быстрый поиск» in the settings shows every find at once.
     skipSearch = settings.fastSearch || firstIssueDay();
     issueOpen = true;
-    exposuresSeen = false;
     reconcileSeen = false;
     digSeen = false;
     staffSeen = false;
@@ -1044,82 +1042,6 @@ export function mountApp(root: HTMLElement, base: Content): void {
   const newsArt = (templateId: string, pair?: [string, string]) =>
     `${assetBase}sprites/news/${templateId}${pair && templateOf(c, templateId).conflict === 'any' ? `__${pair[0]}__${pair[1]}` : ''}.png`;
 
-  const summaryChip = (icon: string, text: string, cls = '') => h('span', { class: `morning-chip ${cls}` }, h('img', { src: icon, alt: '', width: 16, height: 16 }), text);
-  const signedNum = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`;
-  /** Joy is the other side's win when we attack the town, fear when we defend it. */
-  const reactionGoal = (x: Reaction) => (x === 'happy' ? (state.mode === 'destroy' ? ' down' : ' up') : x === 'scared' ? (state.mode === 'destroy' ? ' up' : ' down') : '');
-
-  /** «Газета»: readers and reputation after the issue. */
-  function paperChips(r: TurnReport): HTMLElement {
-    const readers = r.readers.after - r.readers.before;
-    const chips = [
-      summaryChip(`${assetBase}sprites/ui/readers.png`, `${signedNum(readers)} ${plural(Math.abs(readers), 'читатель', 'читателя', 'читателей')}`, readers > 0 ? 'up' : readers < 0 ? 'down' : ''),
-    ];
-    const trust = Math.round(r.trustAfter - r.trustBefore);
-    if (trust !== 0) chips.push(summaryChip(`${assetBase}sprites/ui/reputation.png`, tr('{0}% репутации', signedNum(trust)), trust > 0 ? 'up' : 'down'));
-    return h('span', { class: 'morning-chips' }, ...chips);
-  }
-
-  /**
-   * «Город»: its stage. How people took the news is told per story above: a resident keeps one
-   * reaction a day, so totals for the whole issue would not add up with the stories' numbers.
-   */
-  function cityChips(r: TurnReport): HTMLElement {
-    const city = Math.round(r.metricsAfter.cityIndex - r.metricsBefore.cityIndex);
-    return h(
-      'span',
-      { class: 'morning-chips' },
-      summaryChip(
-        `${assetBase}sprites/ui/city_state_${cityStateOf(c, r.metricsAfter.cityIndex)}.png`,
-        `${stageChange(r.metricsBefore.cityIndex, r.metricsAfter.cityIndex)}${city ? (city > 0 ? ' ▲' : ' ▼') : ''}`,
-        // What is bad for the town is good for us.
-        city === 0 ? '' : city < 0 ? 'up' : 'down',
-      ),
-    );
-  }
-
-  /** One printed story in the summary: its place, headline, truth, who read and believed it, what it did. */
-  function summaryStory(p: PublicationReport, main = false): HTMLElement {
-    const mood = p.mood ?? 'scared';
-    // A bad story that only spoils the mood upsets people; fear is for stories that scare them off.
-    const kinds = Object.keys(p.effects).filter((t) => (p.effects[t as keyof typeof p.effects] ?? 0) > 0);
-    const feeling = mood === 'scared' && kinds.length > 0 && kinds.every((t) => t === 'moodDown') ? effectLabels.moodDown : morningLabels[mood];
-    // What believers did beyond joy and fear; the mood itself is the first chip.
-    const deeds = (Object.entries(p.effects) as [keyof typeof effectLabels, number][])
-      .filter(([t, n]) => n > 0 && t !== 'moodUp' && t !== 'moodDown')
-      .map(([t, n]) => `${n} ${effectLabels[t]}`);
-    return h(
-      'div',
-      { class: `summary-story${main ? ' main' : ''}` },
-      h(
-        'div',
-        { class: 'summary-story-head' },
-        h('span', { class: 'summary-place' }, placementLabels[p.placement]),
-        h('span', { class: `summary-truth t${p.truth}` }, truthLabels[p.truth]),
-        p.exposed ? h('span', { class: 'summary-exposed' }, tr('Разоблачена')) : null,
-      ),
-      h(main ? 'b' : 'span', { class: 'summary-story-title' }, p.title),
-      h(
-        'span',
-        { class: 'story-facts' },
-        // Believers and doubters count those who heard it from friends too, so the sum shows both.
-        h('span', { class: 'story-read' }, tr('прочитали {0}', p.reached), p.wordOfMouth ? tr(' · ещё {0} узнали от знакомых', p.wordOfMouth) : ''),
-        // The reaction follows the story: fear for a harmful one, joy for a good one, a plain fact is just noted.
-        p.exposed ? h('span', { class: 'story-read' }, tr('Поверили: 0')) : p.believed
-          ? summaryChip(
-              `${assetBase}sprites/fx/${REACTION_ICON[mood]}.png`,
-              mood === 'calm' ? `${p.believed} ${morningLabels.calm}` : tr('{0} поверили и {1}', p.believed, feeling),
-              `react-${mood}${reactionGoal(mood)}`,
-            )
-          : null,
-        !p.exposed && p.doubted ? summaryChip(`${assetBase}sprites/fx/${REACTION_ICON.doubted}.png`, `${p.doubted} ${morningLabels.doubted}`, 'react-doubted') : null,
-      ),
-      deeds.length ? h('span', { class: 'story-deeds' }, p.exposed ? tr('До разоблачения: {0}', deeds.join(' · ')) : deeds.join(' · ')) : null,
-    );
-  }
-
-  /** The issue's main story: the front page, else the most believed one. */
-
   /** The morning after the issue (CONCEPT.md §7.3): the camera flies to where the main story hit. */
   async function playMorning(r: TurnReport, firstMorning: boolean): Promise<void> {
     const main = leadStory(r.publications);
@@ -1146,44 +1068,12 @@ export function mountApp(root: HTMLElement, base: Content): void {
     cutscene.parentElement!.classList.remove('in-cutscene');
   }
 
-  /** The twist's news for the day's summary: it began, the town elected a mayor, the audit ended. */
-  function twistLines(r: TurnReport): string[] {
-    const t = state.twist;
-    if (!r.twist || !t) return [];
-    const def = twistOf(c, t.id);
-    if (r.twist.started) return [tr('Начинается: {0}', def.title.toLowerCase())];
-    if (t.result === 'peacemaker' || t.result === 'hardliner') return [tr('Выборы: новый мэр — {0}', mayorName())];
-    if (def.kind === 'governor') return [tr('Губернатор уехал')];
-    return [t.result === 'passed' ? tr('{0} пройдена', def.title) : tr('{0} провалена: бюджет урезан', def.title)];
-  }
-
-  /**
-   * The day's summary after the scenes (CONCEPT.md §7.3): the main story, what it brought and what
-   * happened in town. It stays until the player presses «Следующий день» (or Enter).
-   */
+  /** The result card stays open until the player advances. */
   function showSummary(r: TurnReport): Promise<void> {
-    // The issue first: its front page, then the rest behind one unfold (CONCEPT.md §7.3 «Итоги дня»).
-    const stories = [...r.publications].sort((a, b) => b.placement - a.placement || b.believed - a.believed);
-    const main = stories[0];
-    const rest = stories.slice(1);
+    const main = leadStory(r.publications);
     const mainExposure = main?.exposed
       ? r.exposures.find(x => x.turn === r.turn && x.cardUid === main.cardUid)
       : undefined;
-    const otherExposures = r.exposures.filter(x => x !== mainExposure);
-    const group = (title: string, ...body: (HTMLElement | null)[]) => h('section', { class: 'summary-group' }, h('h4', {}, title), ...body);
-    const events: HTMLElement[] = [
-      ...(r.cityFollowup ? [h('li', {}, r.cityFollowup)] : []),
-      ...r.highlights.map((x) => h('li', {}, x.title)),
-      ...r.deals.broken.map((x) => h('li', { class: 'bad' }, tr('Сделка «{0}» сорвана', x))),
-      ...resistanceLines(c, r.resistance).map((x) => h('li', { class: x.good ? 'good' : 'bad' }, x.text)),
-      ...r.staff.quit.map((id) => h('li', { class: 'bad' }, `${reporterOf(c, id).name} ${reporterOf(c, id).female ? tr('уволилась') : tr('уволился')}`)),
-      ...(r.cleanStreak.bonus ? [h('li', { class: 'good' }, tr('✓ {0} выпусков подряд без лжи: +{1}% репутации', c.balance.cleanStreakDays, Math.round(r.cleanStreak.bonus)))] : []),
-      ...(r.cleanStreak.broken ? [h('li', { class: 'bad' }, tr('Серия выпусков без лжи прервалась'))] : []),
-      ...r.tasks.done.map((id) => h('li', { class: 'good' }, tr('✓ Задание выполнено: {0} ({1})', taskOf(c, id).title, prizeText(taskOf(c, id))))),
-      ...r.tasks.failed.map((id) => h('li', { class: 'bad' }, tr('✗ Задание провалено: {0}', taskOf(c, id).title))),
-      ...twistLines(r).map((x) => h('li', {}, x)),
-      ...(r.hunt?.won ? [h('li', { class: 'good' }, tr('🎯 Травля удалась: {0}. Город потрясён', lowerFirst(r.hunt.won)))] : []),
-    ];
     return new Promise((done) => {
       const finish = () => {
         document.removeEventListener('keydown', onKey);
@@ -1193,38 +1083,22 @@ export function mountApp(root: HTMLElement, base: Content): void {
       };
       const onKey = (e: KeyboardEvent) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
-        if (e.target instanceof Element && e.target.closest('summary, button, a')) return;
+        if (e.target instanceof Element && e.target.closest('button')) return;
         e.preventDefault();
         finish();
       };
       const next = h('button', { class: 'primary big summary-next', onclick: finish }, state.outcome ? tr('Чем всё кончилось ▸') : tr('Следующий день ▸'));
       daySummary.replaceChildren(
-        h('span', { class: 'summary-kicker' }, tr('Итоги дня {0}', r.turn)),
-        main ? readerReactionCard(main, assetBase, mainExposure) : h('b', { class: 'summary-title' }, tr('Газета не вышла')),
-        ...(otherExposures.length ? [h('section', { class: 'summary-exposures' },
-          h('h4', {}, otherExposures.every(x => x.turn < r.turn) ? tr('Разоблачения прошлых выпусков') : tr('Разоблачения')),
-          ...otherExposures.map(exposedCard),
-        )] : []),
-        h(
-          'details',
-          { class: 'summary-more' },
-          h('summary', {}, tr('Подробности дня')),
-          main ? h('section', { class: 'summary-issue' },
-            h('div', { class: 'summary-issue-head' },
-              h('b', {}, tr('Выпуск № {0}', r.turn)),
-              h('span', { class: `summary-level level-${r.issue.level}` }, issueLevelLabels[r.issue.level])),
-            summaryStory(main, true), ...rest.map(p => summaryStory(p))) : null,
-          group(tr('Газета'), paperChips(r)),
-          group(tr('Город'), cityChips(r)),
-          events.length ? group(tr('События дня'), h('ul', { class: 'summary-events' }, ...events)) : null,
-        ),
+        main
+          ? readerReactionCard(main, r.metricsBefore.activeResidents, assetBase, mainExposure)
+          : h('section', { class: 'reader-reaction' }, h('h3', {}, tr('Газета не вышла'))),
         next,
       );
       tooltip.hidden = true;
       daySummary.hidden = false;
       daySummary.scrollTop = 0;
       sound.play('paper');
-      if (r.exposures.length) window.setTimeout(() => sound.play('exposed'), 350);
+      if (main?.exposed) window.setTimeout(() => sound.play('exposed'), 350);
       document.addEventListener('keydown', onKey);
       next.focus({ preventScroll: true });
     });
@@ -3280,7 +3154,8 @@ export function mountApp(root: HTMLElement, base: Content): void {
   }
 
   function renderExposures(): void {
-    const list = report?.exposures ?? [];
+    const lead = state.desk && report ? leadStory(report.publications) : undefined;
+    const list = report?.exposures.filter(x => !lead?.exposed || x.cardUid !== lead.cardUid || x.turn !== report?.turn) ?? [];
     exposureNotice.hidden = !list.length || exposuresSeen || searching;
     if (exposureNotice.hidden) return;
     const loss = list.reduce((s, x) => s + x.trustLoss, 0);
@@ -5581,8 +5456,8 @@ export function mountApp(root: HTMLElement, base: Content): void {
       h('p', {}, tr('Выберите место для травли или цель расследования и выделите им долю усилий. Остаток идёт на локальные новости. Доля поиска определяет шанс найти материал сегодня.')),
       h('p', {}, tr('В расследовании усилия суммируются изо дня в день. На 100% редакция получает компромат. Смена цели обнуляет прогресс.')),
       h('p', {}, tr('Редакция всегда находит хотя бы одну новость. Если целевой поиск ничего не принёс, вы получите локальный материал. Выберите главную новость и её подачу.')),
-      h('p', {}, tr('После печати карточка покажет, сколько людей прочли главную новость и сколько из них поверили. События города и полный отчёт находятся в «Подробностях дня».')),
-      h('p', {}, tr('Если главную новость разоблачат, появится особая карточка: сколько прочли, ноль поверивших и потеря репутации. Разоблачения других новостей видны под карточкой.')),
+      h('p', {}, tr('После печати карточка показывает, сколько людей прочли новость и поверили ей. Уровень реакции зависит от доли поверивших среди всех жителей города.')),
+      h('p', {}, tr('Если главную новость разоблачат, появится особая карточка с охватом, нулём поверивших и потерей репутации.')),
       h('p', {}, tr('Каждый уровень школы даёт выбор из двух карт.')),
     ];
     const icon = (src: string) => h('img', { src: `${assetBase}sprites/${src}.png`, alt: '', width: 32, height: 32 });

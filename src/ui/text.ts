@@ -26,16 +26,6 @@ export const reactionLabels: Record<Reaction, string> = {
 
 export { plural } from '../i18n';
 
-/** How the morning after the issue counts the reactions (CONCEPT.md §7.3). */
-export const morningLabels: Record<Reaction, string> = {
-  scared: tr('испугались'),
-  happy: tr('обрадовались'),
-  calm: tr('приняли к сведению'),
-  doubted: tr('проигнорировали'),
-  talk: tr('пересказывают'),
-  outraged: tr('возмутились'),
-};
-
 export const truthLabels = [tr('Правда'), tr('Полуправда'), tr('Ложь')];
 export const tierLabels = [tr('Скучная'), tr('Обычная'), tr('Интересная'), tr('Сенсация')];
 export const scopeLabels: Record<NewsScope | 'any', string> = { local: tr('Город'), global: tr('Мир'), any: tr('Город и мир') };

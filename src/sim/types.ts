@@ -1442,6 +1442,8 @@ export interface PublicationReport {
   reached: number;
   /** Viewers per channel (a resident may be counted on several channels). */
   byChannel: Record<ChannelId, number>;
+  /** Readers who believed the story before any word of mouth. */
+  readerBelieved: number;
   believed: number;
   doubted: number;
   wordOfMouth: number;

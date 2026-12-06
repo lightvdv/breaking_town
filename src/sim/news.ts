@@ -439,6 +439,7 @@ export function publish(
     placement: pub.placement,
     reached: 0,
     byChannel: Object.fromEntries(state.ownedChannels.map((ch) => [ch, 0])),
+    readerBelieved: 0,
     believed: 0,
     doubted: 0,
     wordOfMouth: 0,
@@ -492,6 +493,7 @@ export function publish(
     if (consider(r, 1)) believers.push(r);
   }
   report.reached = viewers.length;
+  report.readerBelieved = believers.length;
 
   // Word of mouth: believers retell the story to someone who has not heard it yet.
   for (let i = 0; i < believers.length; i++) {

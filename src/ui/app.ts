@@ -1,4 +1,5 @@
 import { editorialView } from './editorial';
+import { readerReactionCard } from './readerReaction';
 import { selectDig } from '../sim/editorial';
 import { LANGS, lang, quoted, tr } from '../i18n';
 import { chooseLang } from '../lang';
@@ -1187,39 +1188,32 @@ export function mountApp(root: HTMLElement, base: Content): void {
       };
       const onKey = (e: KeyboardEvent) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (e.target instanceof Element && e.target.closest('summary, button, a')) return;
         e.preventDefault();
         finish();
       };
       const next = h('button', { class: 'primary big summary-next', onclick: finish }, state.outcome ? tr('Чем всё кончилось ▸') : tr('Следующий день ▸'));
       daySummary.replaceChildren(
         h('span', { class: 'summary-kicker' }, tr('Итоги дня {0}', r.turn)),
+        main ? readerReactionCard(main, assetBase) : h('b', { class: 'summary-title' }, tr('Газета не вышла')),
         h(
-          'section',
-          { class: 'summary-issue' },
-          h(
-            'div',
-            { class: 'summary-issue-head' },
-            h('b', {}, tr('Выпуск № {0}', r.turn)),
-            h('span', { class: `summary-level level-${r.issue.level}` }, issueLevelLabels[r.issue.level]),
-            h('span', { class: 'summary-count' }, main ? `${stories.length} ${plural(stories.length, 'новость', 'новости', 'новостей')}` : ''),
-          ),
-          main ? summaryStory(main, true) : h('b', { class: 'summary-title' }, tr('Газета не вышла')),
-          rest.length
-            ? h(
-                'details',
-                { class: 'summary-more' },
-                h('summary', {}, tr('Весь выпуск: ещё {0} {1}', rest.length, plural(rest.length, 'новость', 'новости', 'новостей'))),
-                ...rest.map((p) => summaryStory(p)),
-              )
-            : null,
+          'details',
+          { class: 'summary-more' },
+          h('summary', {}, tr('Подробности дня')),
+          main ? h('section', { class: 'summary-issue' },
+            h('div', { class: 'summary-issue-head' },
+              h('b', {}, tr('Выпуск № {0}', r.turn)),
+              h('span', { class: `summary-level level-${r.issue.level}` }, issueLevelLabels[r.issue.level])),
+            summaryStory(main, true), ...rest.map(p => summaryStory(p))) : null,
+          group(tr('Газета'), paperChips(r)),
+          group(tr('Город'), cityChips(r)),
+          events.length ? group(tr('События дня'), h('ul', { class: 'summary-events' }, ...events)) : null,
         ),
-        group(tr('Газета'), paperChips(r)),
-        group(tr('Город'), cityChips(r)),
-        ...(events.length ? [group(tr('События дня'), h('ul', { class: 'summary-events' }, ...events))] : []),
         next,
       );
       tooltip.hidden = true;
       daySummary.hidden = false;
+      daySummary.scrollTop = 0;
       sound.play('paper');
       if (r.exposures.length) window.setTimeout(() => sound.play('exposed'), 350);
       document.addEventListener('keydown', onKey);
@@ -5578,6 +5572,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
       h('p', {}, tr('Выберите место для травли или цель расследования и выделите им долю усилий. Остаток идёт на локальные новости. Доля поиска определяет шанс найти материал сегодня.')),
       h('p', {}, tr('В расследовании усилия суммируются изо дня в день. На 100% редакция получает компромат. Смена цели обнуляет прогресс.')),
       h('p', {}, tr('Редакция всегда находит хотя бы одну новость. Если целевой поиск ничего не принёс, вы получите локальный материал. Выберите главную новость и её подачу.')),
+      h('p', {}, tr('После печати карточка покажет, сколько людей прочли главную новость и сколько из них поверили. События города и полный отчёт находятся в «Подробностях дня».')),
       h('p', {}, tr('Каждый уровень школы даёт выбор из двух карт.')),
     ];
     const icon = (src: string) => h('img', { src: `${assetBase}sprites/${src}.png`, alt: '', width: 32, height: 32 });

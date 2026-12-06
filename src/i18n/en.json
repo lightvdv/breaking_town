@@ -1,4 +1,9 @@
 {
+ "Новость разоблачена": "Story exposed",
+ "Репутация −{0} п. п.": "Reputation −{0} pts",
+ "Разоблачения прошлых выпусков": "Exposures from earlier issues",
+ "Разоблачения": "Exposures",
+ "Если главную новость разоблачат, на карточке появятся красный штамп и потеря репутации. Разоблачения других новостей видны под карточкой.": "If your lead story is exposed, its card shows a red stamp and the reputation loss. Exposures of other stories appear below the card.",
  "Подробности дня": "Day details",
  "После печати карточка покажет, сколько людей прочли главную новость и сколько из них поверили. События города и полный отчёт находятся в «Подробностях дня».": "After printing, the card shows how many people read the lead story and how many of them believed it. Open Day details for town events and the full report.",
  "Новость почти никого не убедила": "The story convinced almost no one",

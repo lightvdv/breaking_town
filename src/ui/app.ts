@@ -1,5 +1,5 @@
 import { editorialView } from './editorial';
-import { readerReactionCard } from './readerReaction';
+import { exposureLossLabel, readerReactionCard } from './readerReaction';
 import { selectDig } from '../sim/editorial';
 import { LANGS, lang, quoted, tr } from '../i18n';
 import { chooseLang } from '../lang';
@@ -1164,11 +1164,14 @@ export function mountApp(root: HTMLElement, base: Content): void {
     const stories = [...r.publications].sort((a, b) => b.placement - a.placement || b.believed - a.believed);
     const main = stories[0];
     const rest = stories.slice(1);
+    const mainExposure = main?.exposed
+      ? r.exposures.find(x => x.turn === r.turn && x.cardUid === main.cardUid)
+      : undefined;
+    const otherExposures = r.exposures.filter(x => x !== mainExposure);
     const group = (title: string, ...body: (HTMLElement | null)[]) => h('section', { class: 'summary-group' }, h('h4', {}, title), ...body);
     const events: HTMLElement[] = [
       ...(r.cityFollowup ? [h('li', {}, r.cityFollowup)] : []),
       ...r.highlights.map((x) => h('li', {}, x.title)),
-      ...r.exposures.map((x) => h('li', { class: 'bad' }, tr('Разоблачили: «{0}»', x.title))),
       ...r.deals.broken.map((x) => h('li', { class: 'bad' }, tr('Сделка «{0}» сорвана', x))),
       ...resistanceLines(c, r.resistance).map((x) => h('li', { class: x.good ? 'good' : 'bad' }, x.text)),
       ...r.staff.quit.map((id) => h('li', { class: 'bad' }, `${reporterOf(c, id).name} ${reporterOf(c, id).female ? tr('уволилась') : tr('уволился')}`)),
@@ -1195,7 +1198,11 @@ export function mountApp(root: HTMLElement, base: Content): void {
       const next = h('button', { class: 'primary big summary-next', onclick: finish }, state.outcome ? tr('Чем всё кончилось ▸') : tr('Следующий день ▸'));
       daySummary.replaceChildren(
         h('span', { class: 'summary-kicker' }, tr('Итоги дня {0}', r.turn)),
-        main ? readerReactionCard(main, assetBase) : h('b', { class: 'summary-title' }, tr('Газета не вышла')),
+        main ? readerReactionCard(main, assetBase, mainExposure) : h('b', { class: 'summary-title' }, tr('Газета не вышла')),
+        ...(otherExposures.length ? [h('section', { class: 'summary-exposures' },
+          h('h4', {}, otherExposures.every(x => x.turn < r.turn) ? tr('Разоблачения прошлых выпусков') : tr('Разоблачения')),
+          ...otherExposures.map(exposedCard),
+        )] : []),
         h(
           'details',
           { class: 'summary-more' },
@@ -3266,7 +3273,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
             (x.leaked ? tr(' · слил ушедший репортёр') : ''),
         ),
       ),
-      h('b', { class: 'exposed-loss' }, `−${x.trustLoss.toFixed(1)}%`),
+      h('b', { class: 'exposed-loss' }, exposureLossLabel(x.trustLoss)),
     );
   }
 
@@ -5573,6 +5580,7 @@ export function mountApp(root: HTMLElement, base: Content): void {
       h('p', {}, tr('В расследовании усилия суммируются изо дня в день. На 100% редакция получает компромат. Смена цели обнуляет прогресс.')),
       h('p', {}, tr('Редакция всегда находит хотя бы одну новость. Если целевой поиск ничего не принёс, вы получите локальный материал. Выберите главную новость и её подачу.')),
       h('p', {}, tr('После печати карточка покажет, сколько людей прочли главную новость и сколько из них поверили. События города и полный отчёт находятся в «Подробностях дня».')),
+      h('p', {}, tr('Если главную новость разоблачат, на карточке появятся красный штамп и потеря репутации. Разоблачения других новостей видны под карточкой.')),
       h('p', {}, tr('Каждый уровень школы даёт выбор из двух карт.')),
     ];
     const icon = (src: string) => h('img', { src: `${assetBase}sprites/${src}.png`, alt: '', width: 32, height: 32 });

@@ -1,5 +1,5 @@
 import { lang, tr } from '../i18n';
-import type { PublicationReport } from '../sim/types';
+import type { ExposedStory, PublicationReport } from '../sim/types';
 import { h } from './dom';
 
 function readerReactionLevel(read: number, believed: number): number {
@@ -10,7 +10,11 @@ function readerReactionLevel(read: number, believed: number): number {
   return 4;
 }
 
-export function readerReactionCard(p: PublicationReport, assetBase: string): HTMLElement {
+export function exposureLossLabel(loss: number): string {
+  return tr('Репутация −{0} п. п.', new Intl.NumberFormat(lang(), { maximumFractionDigits: 1 }).format(loss));
+}
+
+export function readerReactionCard(p: PublicationReport, assetBase: string, exposure?: ExposedStory): HTMLElement {
   const level = readerReactionLevel(p.reached, p.readerBelieved);
   const titles = [
     tr('Новость почти никого не убедила'),
@@ -21,6 +25,10 @@ export function readerReactionCard(p: PublicationReport, assetBase: string): HTM
   ];
   const number = new Intl.NumberFormat(lang());
   return h('section', { class: 'reader-reaction' },
+    p.exposed ? h('div', { class: 'reader-reaction-exposure' },
+      h('b', { class: 'reader-reaction-stamp' }, tr('Новость разоблачена')),
+      exposure ? h('span', {}, exposureLossLabel(exposure.trustLoss)) : null,
+    ) : null,
     h('h3', {}, p.reached ? titles[level] : tr('Новость никто не прочитал')),
     h('div', {
       class: 'reader-reaction-art',

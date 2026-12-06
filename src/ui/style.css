@@ -1395,6 +1395,35 @@ button.publish.level-3.bump-up {
   text-wrap: balance;
 }
 
+.reader-reaction-exposure {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 5px 10px;
+  padding-bottom: 3px;
+  color: #a22633;
+  font-weight: bold;
+}
+
+.reader-reaction-stamp {
+  padding: 2px 6px;
+  border: 2px solid currentColor;
+  text-transform: uppercase;
+  transform: rotate(-3deg);
+}
+
+.summary-exposures {
+  display: grid;
+  gap: 6px;
+}
+
+.summary-exposures h4 {
+  margin: 0;
+  color: #a22633;
+  font-size: 14px;
+}
+
 .reader-reaction-art {
   width: min(100%, 240px, 34vh);
   aspect-ratio: 1;

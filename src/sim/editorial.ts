@@ -2,16 +2,17 @@ import { chance, pick } from './rng';
 import { cashActive } from './cash';
 import { huntTargets, huntTemplates, startHunt, endHunt } from './hunt';
 import { scopeOf } from './reporters';
-import type { CardInstance, CardTemplate, Content, GameState, TruthLevel } from './types';
+import type { CardInstance, CardTemplate, Content, GameState, Publication, Topic, TruthLevel } from './types';
 
-export const beats = ['facts', 'tabloid', 'investigation'] as const;
+export const beats = ['facts', 'tabloid', 'investigation', 'serial'] as const;
 export type Beat = typeof beats[number];
-export const specialists: Record<Beat, string> = { facts: 'sokolov', tabloid: 'volkova', investigation: 'lebedev' };
+export const specialists: Partial<Record<Beat, string>> = { facts: 'sokolov', tabloid: 'volkova', investigation: 'lebedev' };
 export const thresholds = [1, 3, 5, 7];
 export const schoolCards: Record<Beat, string[]> = {
   facts: ['subscription', 'experts', 'newspaper_quality_1', 'job_ads', 'tv_guide', 'sports_page', 'gate_handout', 'paid_subscription'],
   tabloid: ['photographer', 'cartoonist', 'newsboys', 'gossip_column', 'trolls', 'tabloid_king', 'sponsor', 'radio_ads'],
   investigation: ['factory_desk', 'power_desk', 'health_desk', 'night_patrol', 'epidemiologist', 'city_hall_leaks', 'proofreader', 'factchecker_friend'],
+  serial: ['editorial_1', 'dossier', 'insiders', 'archive', 'interns', 'press_cards', 'angry_letters', 'informant'],
 };
 
 interface SchoolOffer {
@@ -34,6 +35,12 @@ interface EditorialFocus {
   target: string | null;
 }
 
+interface EditorialSerial {
+  topic: Topic;
+  building?: number;
+  templates: string[];
+}
+
 export interface EditorialDesk {
   phase: 'assign' | 'edit';
   offers: SchoolOffer[];
@@ -45,15 +52,16 @@ export interface EditorialDesk {
   filler: boolean;
   lead: number | null;
   focus: EditorialFocus;
+  serial: EditorialSerial | null;
 }
 
 const newFocus = (): EditorialFocus => ({ priority: 'local', target: null });
 
 export function newDesk(): EditorialDesk {
   return {
-    phase: 'assign', offers: [], points: { facts: 0, tabloid: 0, investigation: 0 },
-    levels: { facts: 0, tabloid: 0, investigation: 0 }, jobs: [], events: [],
-    byline: {}, filler: false, lead: null, focus: newFocus(),
+    phase: 'assign', offers: [], points: { facts: 0, tabloid: 0, investigation: 0, serial: 0 },
+    levels: { facts: 0, tabloid: 0, investigation: 0, serial: 0 }, jobs: [], events: [],
+    byline: {}, filler: false, lead: null, focus: newFocus(), serial: null,
   };
 }
 
@@ -73,7 +81,7 @@ export function advanceSchools(state: GameState): void {
       desk.points[beat] -= thresholds[desk.levels[beat]];
       const level = ++desk.levels[beat];
       const author = specialists[beat];
-      if (!state.reporters.includes(author)) {
+      if (author && !state.reporters.includes(author)) {
         state.reporters.push(author);
         state.staff[author] = { xp: 0, loyalty: 100 };
       }
@@ -87,6 +95,9 @@ export function restoreSchools(state: GameState): void {
   if (!desk) return;
   desk.focus ??= newFocus();
   desk.focus.priority ??= 'local';
+  desk.points.serial ??= 0;
+  desk.levels.serial ??= 0;
+  desk.serial ??= null;
   if (desk.filler && desk.phase === 'edit') {
     const lead = state.hand.find(card => card.uid === desk.lead);
     if (lead) {
@@ -158,6 +169,31 @@ function material(state: GameState, tpl: CardTemplate, author: string): CardInst
     soft: !!tpl.softTitles, scope: tpl.scope ?? 'local', tier: 1, reporterId: author };
 }
 
+function serialPool(state: GameState, c: Content, serial: EditorialSerial): CardTemplate[] {
+  const building = serial.building === undefined ? undefined : state.buildings[serial.building];
+  if (serial.building !== undefined && !building?.open) return [];
+  return c.cards.filter(t => t.topic === serial.topic && t.requires === building?.type && scopeOf(t) === 'local' &&
+    (t.source === 'fact' || t.source === 'rumor') && !t.person && !t.conflict && !t.arc && !t.response &&
+    !serial.templates.includes(t.id));
+}
+
+export function hasSerialFollowup(state: GameState, c: Content): boolean {
+  const serial = state.desk?.serial;
+  return !!serial && serialPool(state, c, serial).length > 0;
+}
+
+export function serialPartFor(state: GameState, c: Content, card: CardInstance): number | undefined {
+  const desk = state.desk;
+  const template = c.cards.find(t => t.id === card.templateId);
+  if (!desk || desk.filler || !template || card.scope !== 'local' || card.person || card.conflict || template.arc || template.target) return;
+  const active = desk.serial;
+  if (active && active.topic === template.topic && active.building === card.building) {
+    if (serialPool(state, c, active).some(t => t.id === template.id)) return active.templates.length + 1;
+  } else if (serialPool(state, c, { topic: template.topic, building: card.building, templates: [template.id] }).length) {
+    return 1;
+  }
+}
+
 export function prepareIssue(state: GameState, c: Content): void {
   const desk = state.desk!;
   if (state.outcome || desk.offers.length || desk.phase !== 'assign') return;
@@ -211,6 +247,15 @@ export function prepareIssue(state: GameState, c: Content): void {
     if (tpl.person) card.person = focus.target;
   }
 
+  if (desk.serial) {
+    const pool = serialPool(state, c, desk.serial).filter(t => !ready.some(card => card.templateId === t.id && card.building === desk.serial?.building));
+    const availablePart = ready.some(card => (serialPartFor(state, c, card) ?? 0) > 1);
+    if (!availablePart && pool.length) {
+      const tpl = pick(state.rng, pool);
+      write(tpl, tpl.source === 'rumor' ? 'tabloid' : 'facts', desk.serial.building);
+    }
+  }
+
   // Finish timed assignments carried over from saves made before editorial focus.
   for (const job of desk.jobs.filter(j => j.due <= state.turn)) {
     const level = Math.min(2, desk.levels[job.beat]);
@@ -234,10 +279,14 @@ export function prepareIssue(state: GameState, c: Content): void {
   desk.phase = 'edit';
 }
 
-export function creditIssue(desk: EditorialDesk, uid: number, truth: TruthLevel): void {
+export function creditIssue(desk: EditorialDesk, pub: Publication, truth: TruthLevel, template: CardTemplate, card: CardInstance): void {
   if (!desk.filler) {
-    desk.points[truth === 0 ? 'facts' : 'tabloid']++;
-    if (desk.byline[uid] === 'investigation') desk.points.investigation += 2;
+    if (pub.serialPart === 1) desk.serial = { topic: template.topic, building: card.building, templates: [template.id] };
+    else if (pub.serialPart && desk.serial) {
+      desk.serial.templates.push(template.id);
+      desk.points.serial++;
+    } else desk.points[truth === 0 ? 'facts' : 'tabloid']++;
+    if (desk.byline[pub.cardUid] === 'investigation') desk.points.investigation += 2;
   }
   desk.phase = 'assign';
   desk.lead = null;

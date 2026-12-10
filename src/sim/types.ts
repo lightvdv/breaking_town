@@ -1137,6 +1137,8 @@ export interface Publication {
   placement: Placement;
   /** Added to the card's baseTruth to get the published truth level; −1 = calm framing of a conflict story. */
   distortion: number;
+  /** Installment in the editorial desk's series. */
+  serialPart?: number;
 }
 
 export interface Decision {

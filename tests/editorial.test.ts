@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content';
 import { createGame, playTurn } from '../src/sim/game';
-import { advanceSchools, chooseUpgrade, editorialFocus, prepareIssue, schoolCards, restoreSchools, selectDig, selectHunt, setEditorialPriority } from '../src/sim/editorial';
+import { advanceSchools, chooseUpgrade, editorialFocus, prepareIssue, schoolCards, restoreSchools, selectDig, selectHunt, serialPartFor, setEditorialPriority } from '../src/sim/editorial';
 
 describe('editorial desk', () => {
   it('restores earned school levels once and keeps both choices distinct up to the last level', () => {
@@ -73,5 +73,32 @@ describe('editorial desk', () => {
     prepareIssue(state, content);
     expect(state.hand).toHaveLength(1);
     expect(state.desk!.byline[state.hand[0].uid]).toBe('facts');
+  });
+
+  it('continues a saved series with a different article about the same place and rewards only the follow-up', () => {
+    let state = createGame(content, 111, 'destroy', 'normal', { editorial: true });
+    const factory = state.buildings.find(b => b.open && b.type === 'factory')!;
+    const initial = { uid: state.nextUid++, templateId: 'factory_accident', createdTurn: state.turn,
+      baseTruth: 0, scope: 'local', tier: 1, reporterId: 'petrova', building: factory.id } as const;
+    state.desk!.events = [initial];
+    prepareIssue(state, content);
+    expect(serialPartFor(state, content, initial)).toBe(1);
+    const pub = { cardUid: initial.uid, placement: 2, distortion: 0, serialPart: 1 } as const;
+    expect(() => playTurn(state, content, { publish: [{ ...pub, serialPart: 2 }] })).toThrow();
+    expect(() => playTurn(state, content, { publish: [{ ...pub, distortion: 1 }] })).toThrow();
+    const first = playTurn(state, content, { publish: [pub] });
+    expect(first.publications[0].title).toMatch(/^Часть 1\./);
+    expect(state.desk!.points.serial).toBe(0);
+    expect(state.desk!.offers).toHaveLength(0);
+    state = JSON.parse(JSON.stringify(state));
+    restoreSchools(state);
+    prepareIssue(state, content);
+    const next = state.hand.find(card => serialPartFor(state, content, card) === 2)!;
+    expect(next.templateId).not.toBe(initial.templateId);
+    expect(next.building).toBe(factory.id);
+    state.desk!.lead = next.uid;
+    const second = playTurn(state, content, { publish: [{ ...pub, cardUid: next.uid, serialPart: 2 }] });
+    expect(second.publications[0].title).toMatch(/^Часть 2\./);
+    expect(state.desk!.offers.map(offer => offer.beat)).toEqual(['serial']);
   });
 });

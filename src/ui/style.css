@@ -8028,6 +8028,78 @@ button.camp-ties {
 
 /* The editorial desk shares the masthead, story layout and illustrated collection cards. */
 .desk-paper > .paper-grid, .desk-paper > .zone-out { display: none; }
+.desk-editing > .masthead :is(h2, .masthead-row, .stamp-box),
+.desk-editing > .letters { display: none; }
+.desk-editing > .masthead {
+  height: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.editorial-edit {
+  display: grid;
+  gap: 8px;
+  max-width: 540px;
+  margin: 0 auto;
+}
+
+.editorial-edit h3 {
+  margin: 0;
+  padding: 2px 26px 6px;
+  border-bottom: 3px double #79243c;
+  text-align: center;
+  font: bold clamp(20px, 4vw, 28px)/1.15 Georgia, serif;
+}
+
+.editorial-lead { display: grid; gap: 3px; font-size: 13px; }
+.editorial-lead select { min-width: 0; width: 100%; }
+
+.editorial-story-art {
+  display: block;
+  width: 100%;
+  height: clamp(74px, 19vh, 154px);
+  object-fit: cover;
+  image-rendering: pixelated;
+  border: 1px solid #91695b;
+}
+
+.editorial-story-art[hidden] { display: none; }
+
+.editorial-headline {
+  margin: 0;
+  padding: 0 0 7px;
+  border-bottom: 1px solid #91695b;
+  font: bold clamp(21px, 4.5vw, 31px)/1.12 Georgia, serif;
+  text-wrap: balance;
+}
+
+.framing-list { display: grid; gap: 5px; }
+
+.framing-choice {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1px solid #91695b;
+  border-radius: 5px;
+  background: #f7e4be;
+  cursor: pointer;
+}
+
+.framing-choice.selected { border-color: #79243c; background: #ffd783; box-shadow: inset 0 0 0 1px #79243c; }
+.framing-choice:has(input:disabled) { opacity: .55; cursor: default; }
+.framing-choice:has(input:focus-visible) { outline: 3px solid #795624; outline-offset: 2px; }
+.framing-choice input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
+.framing-choice img { image-rendering: pixelated; }
+.framing-choice b { font: bold clamp(17px, 3vw, 22px)/1.1 Georgia, serif; }
+.framing-consequence { min-height: 1.2em; margin: 0; font-size: 14px; text-align: center; }
+.editorial-edit > .editorial-print { width: 100%; min-height: 44px; font-weight: 700; }
+
 .editorial-desk { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 18px; }
 .desk-work, .desk-ledger { min-width: 0; }
 .desk-ledger { padding-left: 14px; border-left: 1px solid var(--paper-ink); }

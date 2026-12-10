@@ -1,4 +1,4 @@
-import { advanceSchools, creditIssue, newDesk } from './editorial';
+import { advanceSchools, creditIssue, newDesk, serialPartFor } from './editorial';
 import { tr } from '../i18n';
 import { advanceCityResponses, leadStory, settleCityResponsePromise } from './cityResponses';
 import { goalOf, goalProgress, updateGoal } from './goals';
@@ -288,6 +288,9 @@ export function validateDecision(state: GameState, c: Content, d: Decision, mods
     if (!Number.isInteger(p.distortion) || p.distortion < minDistortion(card) || p.distortion > maxDistortion(card)) {
       throw new Error(`Bad distortion ${p.distortion} for card ${p.cardUid}`);
     }
+    if (p.serialPart !== undefined && (p.distortion !== 0 || p.serialPart !== serialPartFor(state, c, card))) {
+      throw new Error('Choose a valid installment for the series');
+    }
   }
   // An issue carries at most one sensation, found or blown up (CONCEPT.md §4.2а).
   const sensations = d.publish.filter((p) => effectiveTier(state.hand.find((x) => x.uid === p.cardUid)!, p.distortion) === 3).length;
@@ -395,7 +398,7 @@ export function playTurn(state: GameState, c: Content, d: Decision): TurnReport 
   const lead = leadStory(published.map((news) => news.report));
   const leadNews = lead && published.find((news) => news.report === lead);
   const leadCard = lead && state.hand.find((card) => card.uid === lead.cardUid);
-  if (state.desk && leadNews) creditIssue(state.desk, leadNews.pub.cardUid, leadNews.truth);
+  if (state.desk && leadNews && leadCard) creditIssue(state.desk, leadNews.pub, leadNews.truth, templateOf(c, leadCard.templateId), leadCard);
   state.hand = [];
 
   state.exposedTotal += exposures.length;

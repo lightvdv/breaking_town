@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { cityResponseWatch } from './cityResponses';
 import { huntBonus, huntWatch, isHuntStory } from './hunt';
 import { bribeMul, cashActive } from './cash';
@@ -105,6 +106,11 @@ export function storyTitle(c: Content, card: CardInstance, distortion: number): 
   const told = [tpl.titles[truth], ...(tpl.titleVariants?.[truth] ?? [])].filter((x): x is string => !!x);
   const raw = distortion < 0 ? (card.conflict ? tpl.calmTitle : tpl.softTitles?.[-distortion - 1]) ?? '' : told.length ? told[card.uid % told.length] : '';
   return personTitle(c, fillTitle(c, raw, card.conflict), card.person);
+}
+
+function publicationTitle(c: Content, card: CardInstance, pub: Publication): string {
+  const title = storyTitle(c, card, pub.distortion);
+  return pub.serialPart ? tr('Часть {0}. {1}', pub.serialPart, title) : title;
 }
 
 /** Dirt on a defender (CONCEPT.md §5.7): `{p}` is the person's name. */
@@ -267,7 +273,7 @@ export function previewPublication(
   const impact = impactOf(state, c, mods, card, tpl, pub, hunted);
   const audience = expectedBelievers(state, c, mods, tpl, truth, pub.placement);
   return {
-    title: storyTitle(c, card, pub.distortion),
+    title: publicationTitle(c, card, pub),
     truth,
     effect: storyEffect(c, card, pub.distortion),
     impact,
@@ -420,7 +426,7 @@ export function publish(
   if (!card) throw new Error(`Card ${pub.cardUid} is not in hand`);
   const tpl = templateOf(c, card.templateId);
   const truth = cardTruth(card, pub.distortion);
-  const title = storyTitle(c, card, pub.distortion);
+  const title = publicationTitle(c, card, pub);
   const calm = pub.distortion < 0 && !!card.conflict;
   const soothed = isSoothed(card, pub.distortion);
   const effect = calm ? null : soothed ? tpl.softEffects?.[-pub.distortion - 1] ?? null : tpl.effects[truth];

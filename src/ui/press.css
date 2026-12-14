@@ -107,3 +107,37 @@ body { margin: 0; background: #181425; color: #fff2d6; font: 18px 'PT Sans', san
   .press .fact { grid-template-rows: auto auto 1fr 15px }
   .press .print { padding: 3px }
 }
+.press header { display: grid; grid-template-columns: 1fr; gap: 5px; padding-block: 6px }
+.press nav { display: flex; align-items: center; justify-content: space-between; gap: 6px }
+.press nav button { min-width: 34px; min-height: 30px }
+.press progress { width: 100%; height: 7px; accent-color: #ffad40 }
+.indicators { display: grid; grid-template-columns: repeat(5,1fr); text-align: center; align-items: end }
+.indicators small { display: block; color: #cfd7f0; font-size: clamp(11px, 2.7vw, 16px); line-height: 1.05; overflow-wrap: anywhere }
+.indicators span { margin-left: 4px; font-size: .85em; color: #ff9286 }
+.indicators .good { color: #89eabd }
+.press section button { color: #733322; background: transparent; border: none; box-shadow: none; font-weight: bold; text-decoration: underline; font-size: .9em }
+.press section button:disabled { opacity: .3 }
+.press section button:focus-visible { outline-color: #733322 }
+.press .report { max-height: 49dvh; overflow: auto; font-size: clamp(15px, 2.3vw, 18px); line-height: 1.18 }
+.report article { text-align: left; margin-top: 7px; padding: 6px 4px 1px; border-top: 1px dashed #b49271 }
+.report article b, .report article button { color: #81361e; font-size: .9em; padding: 0 }
+.report article small { color: #684837; font-weight: bold }
+.report h1 { min-height: 0; font-size: 1.28em }
+.press .report p { min-height: 0 }
+.press main { min-width: 0 }
+.fact { overflow-wrap: anywhere }
+@media (max-width: 410px) {
+  .press header { padding-inline: 4px }
+  .indicators small { font-size: 10px }
+}
+@media (max-height: 650px) {
+  .press { grid-template-rows: auto minmax(75px, 1fr) auto }
+  .press header { gap: 2px; padding-block: 2px }
+  .fact img { width: min(100%, 7dvh) }
+  .press h1 { font-size: 17px }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .press { grid-template-rows: auto 1fr }
+  .press .report { max-height: calc(100dvh - 145px) }
+  .press main { max-height: calc(100dvh - 85px); overflow: auto }
+}

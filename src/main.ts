@@ -7,7 +7,9 @@ import { tr } from './i18n';
 
 const root = document.getElementById('app')!;
 async function start(): Promise<void> {
-  if (new URLSearchParams(location.search).has('press')) {
+  const params = new URLSearchParams(location.search);
+  const desk = params.has('desk') || params.has('new') || params.has('debug');
+  if (params.has('press') || (import.meta.env.BASE_URL.endsWith('/dev/') && !desk)) {
     const { mountPress } = await import('./ui/press');
     await mountPress(root, content);
   } else {

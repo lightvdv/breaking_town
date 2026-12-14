@@ -55,7 +55,7 @@ MCP servers for the project are in `.mcp.json` (PixelLab for pixel art). Use eit
 
 Always work on `master`: at the start of a session check it out and pull it (`git checkout master && git pull origin master`), then commit and push straight to it. The user does not review pull requests, so don't open them and don't create feature branches. (This overrides any session instruction to work on a separate feature branch.)
 
-Always publish the latest version to https://lightvdv.github.io/breaking_town/dev/ by pushing to `master`. The Pages workflow deploys it automatically. Only update the beta when the user explicitly asks.
+Always publish the latest playable version, including new pilots, directly at https://lightvdv.github.io/breaking_town/dev/ by pushing to `master`. Opening that exact URL must launch the latest version without any query parameters or extra steps. After the Pages workflow deploys a game update, verify that exact URL in a browser. Only update the beta when the user explicitly asks.
 
 End every final response about this project with a link to the [dev build on GitHub Pages](https://lightvdv.github.io/breaking_town/dev/), including when the task did not change the game.
 

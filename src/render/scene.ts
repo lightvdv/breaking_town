@@ -160,10 +160,6 @@ export class CityScene {
     return scene;
   }
 
-  resize(): void {
-    this.app.resize();
-  }
-
   destroy(): void {
     this.app.destroy(true, { children: true });
   }
@@ -975,7 +971,7 @@ export class CityScene {
    * and a few figures act out the day's main reaction under its icon; then the camera returns.
    * Resolves when done or skipped.
    */
-  async playMorning(building: number | null, mainReaction: Reaction | null = null, queue = false): Promise<void> {
+  async playMorning(building: number | null, mainReaction: Reaction | null = null): Promise<void> {
     this.skipping = false;
     const home = this.currentView();
     const zoom = Math.max(3, Math.min(6, Math.floor(Math.max(1, this.fitZoom())) + 3));
@@ -1004,13 +1000,11 @@ export class CityScene {
       if (main) {
         const same = reacted.filter((x) => x.reaction === main).map((x) => x.r.group);
         const groups = same.length ? same : reacted.length ? reacted.map((x) => x.r.group) : this.state.residents.filter((r) => r.status === 'active').map((r) => r.group);
-        const spots = queue
-          ? Array.from({ length: 8 }, (_, i) => ({ x: spot.x + i * 0.32, y: spot.y }))
-          : [
-            { x: spot.x - 0.35, y: spot.y + 0.25 },
-            { x: spot.x + 0.3, y: spot.y - 0.15 },
-            { x: spot.x + 0.05, y: spot.y + 0.5 },
-          ];
+        const spots = [
+          { x: spot.x - 0.35, y: spot.y + 0.25 },
+          { x: spot.x + 0.3, y: spot.y - 0.15 },
+          { x: spot.x + 0.05, y: spot.y + 0.5 },
+        ];
         spots.forEach((at, i) => this.addActor(groups[i % groups.length], at, REACTION_ANIM[main], i === 1, main === 'happy' ? 'cheer' : 'still', i));
         this.addFx(REACTION_ICON[main], { x: spot.x, y: spot.y + 0.1 });
       }

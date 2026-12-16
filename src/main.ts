@@ -1,8 +1,8 @@
 import './lang';
 import '@fontsource/pt-sans/400.css';
 import '@fontsource/pt-sans/700.css';
-import './ui/style.css';
+import './ui/estate.css';
 import { content } from './content';
-import { mountApp } from './ui/app';
+import { mountEstate } from './ui/estate';
 
-mountApp(document.getElementById('app')!, content);
+void mountEstate(document.getElementById('app')!, content);

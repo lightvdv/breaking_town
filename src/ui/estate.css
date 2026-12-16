@@ -1,0 +1,75 @@
+* { box-sizing: border-box }
+body { color: #ffedc3; font: 17px/1.25 'PT Sans', sans-serif; background-image: linear-gradient(135deg,#24344d,#171628 70%) !important; min-height: 100vh }
+#app { max-width: 1160px; margin: auto; padding: 16px }
+img { image-rendering: pixelated; object-fit: contain; display: block }
+h1,h2,h3,p { margin: 0 }
+h1 { font-size: clamp(20px,4vw,32px); margin-right: auto; text-shadow: 2px 3px #111320 }
+h2 { font-size: 24px }
+small,strong { display: block }
+small { font-size: 15px }
+button,select,summary { font: inherit; font-weight: bold; cursor: pointer; color: inherit }
+button,select { padding: 9px 12px; border: 2px solid #211e2b; background: #364865; box-shadow: inset 0 3px #ffffff26, 0 3px #161525; color: #fff3d6 }
+button:hover:not(:disabled),summary:hover { filter: brightness(1.15) }
+button:active:not(:disabled) { transform: translateY(2px) }
+button:focus-visible,select:focus-visible,summary:focus-visible { outline: 3px solid #ff9843; outline-offset: 2px }
+button:disabled { cursor: default; opacity: .6 }
+button.active { background: #ffcd69; color: #342537; box-shadow: inset 0 0 0 2px #ffe6a5,0 3px #925339 }
+button.primary { color: #152936; background: #77d599; box-shadow: inset 0 3px #b5efab,0 4px #29635b; font-size: 19px }
+header,.row,.deal,footer,.stat,.choice { display: flex; align-items: center; gap: 12px }
+header { position: relative; padding: 0 0 15px }
+header img,.stat img { width: 42px }
+details[open] { position: absolute; right: 0; top: 0; z-index: 5; background: #293650; padding: 20px; width: min(100%,490px); border: 3px solid #ebbd76; box-shadow: 0 10px 32px #101326 }
+details p,details button { margin: 12px 4px 12px 0 }
+.stats,main { display: grid; gap: 14px }
+.stats { grid-template-columns: repeat(4,1fr); margin-bottom: 16px }
+.stat,.market,footer { border: 3px solid #101625; background: #293650; box-shadow: inset 0 0 0 2px #485875,0 4px #121423; padding: 12px }
+.stat strong { color: #ffd371; font-size: 21px; font-variant-numeric: tabular-nums }
+.stat small,footer small { color: #bbccdb }
+main { grid-template-columns: 42fr 58fr; align-items: start }
+.paper,.market { padding: clamp(12px,2vw,22px); display: grid; gap: 13px; min-width: 0 }
+.paper { background: repeating-linear-gradient(0deg,#65452906 0 1px,transparent 1px 4px),#f7e3b7; color: #332333; border: 3px solid #171728; box-shadow: inset 0 0 0 5px #e4c78f,0 5px #8c5d44,0 8px #141422; text-align: center }
+.mast { font: bold clamp(24px,3vw,38px)/1.2 Georgia,serif; border-block: 4px double; padding: 4px 0 }
+.edition { margin-top: -7px; font-weight: bold }
+.choice { text-align: left; padding: 6px; width: 100% }
+.choice img { width: 31%; max-width: 120px; border: 2px solid #241c2c }
+.choice strong { font-size: 19px }
+.choice small { font-weight: normal }
+.paper > img { width: 96px; margin: auto }
+.headline img { width: 100%; max-height: 190px; object-fit: cover; margin-bottom: 12px }
+.headline h2 { font-family: Georgia,serif; font-size: 21px }
+.row { justify-content: space-between }
+.row button,.row label { flex: 1; min-width: 0 }
+label { display: block; font-weight: bold; text-align: left }
+select { width: 100%; margin-top: 4px; padding-inline: 4px }
+.market b { color: #ffcf6f; font-size: 21px }
+progress { width: 100%; accent-color: #78d79e; height: 10px }
+.map { display: grid; grid-template-columns: repeat(5,1fr); gap: clamp(5px,1vw,11px); padding: 8px; border: 3px solid #181e31; background: repeating-linear-gradient(45deg,#495368 0 4px,#515a70 4px 8px) }
+.lot,.park { position: relative; aspect-ratio: 1.15; min-width: 0; padding: 0; background: #658559; border: 2px solid #334454; box-shadow: inset 0 -4px #456450,0 2px #232739 }
+.lot:hover,.lot.selected { outline: 3px solid #ffce64; z-index: 1; background: #b49d59 }
+.building { position: absolute; bottom: 9%; width: 94%; left: 3%; aspect-ratio: 1; image-rendering: pixelated; background-repeat: no-repeat }
+.lot small { position: absolute; bottom: -3px; right: -2px; padding: 1px 5px; font: bold 14px monospace; background: #1b2339; color: #ffdf84 }
+.mine { background: #39877b }
+.mine small { background: #144c4d; color: #99ffb4 }
+.park { display: grid; place-items: center; background: #49735c }
+.park img { width: 90% }
+.deal { justify-content: space-between; min-height: 60px }
+.deal strong { color: #ffda89 }
+footer { margin-top: 18px }
+footer img { width: 118px }
+footer strong { margin: 4px 0 }
+@media(max-width:850px) {
+  #app { max-width: 610px; padding: 10px }
+  main { grid-template-columns: 1fr; gap: 20px }
+  .stats { grid-template-columns: 1fr 1fr; gap: 6px }
+  .stat { padding: 6px; gap: 5px }
+  .stat strong,.deal button.primary { font-size: 17px }
+  header img,.stat img { width: 30px }
+  .paper { gap: 10px }
+  .choice img { max-width: 92px }
+  .map { padding: 4px }
+  .lot small { font-size: 12px; padding: 0 2px }
+  footer img { width: 24% }
+  header { gap: 6px }
+  summary,small { font-size: 14px }
+  .deal button { padding: 8px }
+}

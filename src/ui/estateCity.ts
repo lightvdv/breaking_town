@@ -74,12 +74,18 @@ export function cityEvent(town: Town, lots: Lot[], c: Content) {
   const candidates = lots.flatMap((lot, id) => lot.type === site ? [id] : []);
   const id = story.building ?? (candidates.length ? candidates[story.uid % candidates.length] : undefined);
   const location = id === undefined ? tr('Центральная площадь') : lots[id].name;
+  if (town.last.boycott) {
+    return { id, location, row: 9, icon: 'doubted', text: tr('Бойкот газеты. Не продано {0} экз.', town.last.boycott) };
+  }
   if (story.conflict) {
     const groups = story.conflict.map(group => c.groups.find(g => g.id === group)!.name);
     return { id, location, row: 16, icon: 'fight', text: tr('Спорят две группы — {0} и {1}', groups[1], groups[0]) };
   }
   if (story.building !== undefined) {
     return { id, location, row: 9, icon: 'believed_bad', text: tr('Жители протестуют. Скидка на объект {0}%', town.damage[story.building]) };
+  }
+  if (town.last.negative === false) {
+    return { id, location, row: 13, icon: 'believed_good', text: tr('Жители успокаиваются') };
   }
   return spin
     ? { id, location, row: 12, icon: 'believed_bad', text: tr('Сенсация встревожила горожан') }
@@ -93,7 +99,82 @@ function person(group: string, row: number, variant: number) {
   return actor;
 }
 
-export function cityMap(ground: HTMLCanvasElement, town: Town, lots: Lot[], c: Content,
+// Keep the same people and the same clock across editorial and property actions.
+export function streetLife(c: Content) {
+  const layer = h('div', { class: 'streets', 'aria-hidden': 'true' });
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const residents = Array.from({ length: 42 }, (_, i) => {
+    const actor = person(c.groups[i % c.groups.length].id, 2, 1 + Math.floor(i / 4) % 2);
+    actor.style.animationDelay = -i * 0.17 + 's';
+    layer.append(actor);
+    const x = 1 + (i % 5) * 3;
+    const y = 1 + (Math.floor(i / 5) % 5) * 3;
+    const endX = 1 + ((i + 1 + i % 3) % 5) * 3;
+    const endY = 1 + ((Math.floor(i / 5) + 2 + i % 2) % 5) * 3;
+    const corners = [[x, y], [endX, y], [endX, endY], [x, endY]];
+    if (i % 2) corners.reverse();
+    const speed = 1.2 + (i * 13 % 11) / 10;
+    const stops = corners.map(([a, b], j) => {
+      const [u, v] = corners[(j + 1) % corners.length];
+      const duration = (Math.abs(u - a) + Math.abs(v - b)) / speed;
+      return { a, b, u, v, duration, pause: (i + j) % 3 === 0 ? 2.1 : 0 };
+    });
+    return { actor, stops, cycle: stops.reduce((sum, stop) => sum + stop.duration + stop.pause, 0) };
+  });
+
+  let decline = 0;
+  let reaction = 0;
+  let destination = project(6, 6);
+  let issue = 0;
+  let started = 0;
+  let previous = -100;
+  function frame(now: number) {
+    if (!layer.isConnected) return;
+    requestAnimationFrame(frame);
+    if (now - previous < (reduced.matches ? 500 : 40)) return;
+    previous = now;
+    const time = reduced.matches ? 0 : now / 1000;
+    residents.forEach(({ actor, stops, cycle }, i) => {
+      let phase = (time + i * 5.37) % cycle;
+      for (const { a, b, u, v, duration, pause } of stops) {
+        if (phase >= duration + pause) {
+          phase -= duration + pause;
+          continue;
+        }
+        const t = Math.min(1, phase / duration);
+        const point = project(a + (u - a) * t, b + (v - b) * t);
+        const elapsed = time - started - i % 6 * 0.4;
+        const gathering = reaction && i % 4 === 0 && elapsed > 0 && elapsed < 12;
+        if (gathering) {
+          const progress = Math.min(1, elapsed / 3, (12 - elapsed) / 4);
+          point.left += (destination.left + (i % 7 - 3) * 17 - point.left) * progress;
+          point.top += (destination.top + 36 + i % 3 * 10 - point.top) * progress;
+        }
+        actor.style.transform = 'translate(' + (point.left / 32 * 100) + '%, ' +
+          (point.top / 32 * 100) + '%) scaleX(' + (u - v < a - b ? -1 : 1) + ')';
+        const walking = i * 4 < decline ? 7 : i % 3 === 0 ? 4 : 2;
+        const reacting = gathering ? elapsed > 3 && elapsed < 8 : reaction && elapsed >= 0 && elapsed < 2.5;
+        const row = reacting ? reaction : t === 1 ? 15 : walking + Number(u + v < a + b);
+        actor.style.backgroundPositionY = row * 100 / 17 + '%';
+        break;
+      }
+    });
+  }
+
+  requestAnimationFrame(frame);
+  return (state: Town, row: number, x: number, y: number) => {
+    destination = project(x, y);
+    decline = state.decline;
+    if (issue !== state.day) {
+      issue = state.day;
+      started = performance.now() / 1000;
+      reaction = row;
+    }
+    return layer;
+  };
+}
+
+export function cityMap(ground: HTMLCanvasElement, town: Town, lots: Lot[], c: Content, streets: ReturnType<typeof streetLife>,
   event: ReturnType<typeof cityEvent>, button: (id: number) => HTMLElement) {
   const map = h('div', { class: 'map' }, ground);
   ground.style.filter = 'saturate(' + (1 - town.decline / 145) + ') brightness(' + (1 - town.decline / 420) + ')';
@@ -115,23 +196,13 @@ export function cityMap(ground: HTMLCanvasElement, town: Town, lots: Lot[], c: C
     }
     map.append(lot);
   }
-  for (let i = 0; i < 20; i++) {
-    const lane = 1 + (i % 5) * 3;
-    const start = i < 10 ? 0 : 6;
-    const horizontal = i % 2 === 0;
-    const row = town.decline > i * 5 ? 7 : 2;
-    const walker = person(c.groups[i % c.groups.length].id, row, 1 + Math.floor(i / 4) % 2);
-    place(walker, horizontal ? start : lane, horizontal ? lane : start);
-    walker.classList.add('walker');
-    walker.style.setProperty('--distance', horizontal ? '600%' : '-600%');
-    walker.style.animationDelay = '0s, -' + (i * 3.7 % 16) + 's';
-    map.append(walker);
-  }
+  map.append(streets(town, event?.row ?? 0, eventX, eventY));
   if (event) {
     const pair = town.last?.story.conflict;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 5 + Math.floor(town.resistance / 20); i++) {
       const actor = person(pair?.[i % 2] ?? c.groups[i % c.groups.length].id, event.row, i % 2 + 1);
-      place(actor, eventX + 0.25 + i * 0.44, eventY + 1.9 - i * 0.4);
+      const depth = i < 5 ? 0 : 0.65;
+      place(actor, eventX + 0.15 + (i % 5) * 0.44 + depth, eventY + 1.9 - (i % 5) * 0.4 + depth);
       actor.classList.add('crowd');
       actor.style.animationDelay = -i * 0.13 + 's';
       map.append(actor);

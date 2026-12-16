@@ -1114,5 +1114,22 @@
  "Спорят две группы — {0} и {1}": "Two groups are arguing — {0} and {1}",
  "Жители протестуют. Скидка на объект {0}%": "Residents are protesting. Property discount {0}%",
  "Сенсация встревожила горожан": "The sensational story alarmed residents",
- "Горожане обсуждают свежий выпуск": "Residents are discussing the latest issue"
+ "Горожане обсуждают свежий выпуск": "Residents are discussing the latest issue",
+ "Ежедневная газета": "Daily newspaper",
+ "Сопротивление {0}%": "Resistance {0}%",
+ "После печати сопротивление составит {0}%": "Resistance after publication: {0}%",
+ "Город сдержит упадок на {0} п.": "Residents will prevent {0} points of decline",
+ "Бойкот сократит продажи на {0} экз.": "Boycott costs {0} sales",
+ "{0} · скидка +{1} п.": "{0} · discount +{1} pts",
+ "Вчера на первой полосе": "Yesterday’s front page",
+ "Деловая хроника": "Business news",
+ "Город выставили на продажу": "Entire town up for sale",
+ "На торги вышли дома, магазины и завод. Редакция планирует выкупить весь город на доходы от газеты и аренды.": "Homes, stores and the factory are up for auction. The newspaper plans to buy the town with sales and rental income.",
+ "Продано {0} экз. • Выручка {1}": "Copies sold: {0} • Sales {1}",
+ "Бойкот. Негативный выпуск купит на четверть меньше читателей.": "Boycott. Negative coverage sells a quarter fewer copies.",
+ "Горожане сопротивляются негативу. С 50% начинается бойкот.": "Residents push back against negative coverage. A boycott begins at 50%.",
+ "Город предотвратил {0} п. упадка": "Residents prevented {0} points of decline",
+ "Негатив повышает сопротивление на 10 пунктов, сенсация на 20, максимум до 80%. Оно ослабляет упадок и скидку от травли. При 50% и выше негатив теряет четверть продаж. Спокойная городская новость без искажений снижает сопротивление на 25 пунктов.": "Negative coverage raises resistance by 10 points, sensationalism by 20, up to 80%. This limits decline and targeted discounts. At 50% or more, negative stories lose a quarter of sales. A calm local story told straight lowers resistance by 25 points.",
+ "Бойкот газеты. Не продано {0} экз.": "Newspaper boycott. Unsold copies: {0}",
+ "Жители успокаиваются": "Residents are calming down"
 }

@@ -27,16 +27,39 @@ details p,details button { margin: 12px 4px 12px 0 }
 .stat small,footer small { color: #bbccdb }
 main { grid-template-columns: 36fr 64fr; align-items: start }
 .paper,.market { padding: clamp(12px,2vw,22px); display: grid; gap: 13px; min-width: 0 }
-.paper { background: repeating-linear-gradient(0deg,#65452906 0 1px,transparent 1px 4px),#f7e3b7; color: #332333; border: 3px solid #171728; box-shadow: inset 0 0 0 5px #e4c78f,0 5px #8c5d44,0 8px #141422; text-align: center }
-.mast { font: bold clamp(24px,3vw,38px)/1.2 Georgia,serif; border-block: 4px double; padding: 4px 0 }
-.edition { margin-top: -7px; font-weight: bold }
-.choice { text-align: left; padding: 6px; width: 100% }
-.choice img { width: 31%; max-width: 120px; border: 2px solid #241c2c }
-.choice strong { font-size: 19px }
-.choice small { font-weight: normal }
+.paper {
+  container-type: inline-size;
+  background: repeating-linear-gradient(0deg,#66441807 0 1px,transparent 1px 4px),linear-gradient(90deg,#eddbb4,#fff4d8 47%,#ecddbd 50%,#f9edce 54%,#f1e3c2);
+  color: #2b251f; border: 1px solid #baa984; box-shadow: 3px 4px #bba783,6px 7px #fff0c8,8px 10px #0f1425;
+  text-align: center; gap: 9px; font: 16px/1.25 Georgia,serif;
+}
+.mast { font: 900 9.1cqw/1.04 Georgia,serif; letter-spacing: -.055em; text-transform: uppercase; border-block: 5px double; padding: 7px 0 }
+.edition,.folio,.byline,.kicker { font: bold 14px/1.2 'PT Sans',sans-serif }
+.edition,.folio { display: flex; justify-content: space-between; align-items: center; gap: 4px }
+.folio { border-bottom: 1px solid; padding-bottom: 6px }
+.folio b,.projection strong { color: #8c3022 }
+.kicker { text-transform: uppercase; letter-spacing: .12em; color: #843d29 }
+.front { border-bottom: 4px double; padding-bottom: 9px }
+.front h2,.headline h2 { font: 900 clamp(21px,7.7cqw,34px)/1 Georgia,serif; letter-spacing: -.035em; margin: 7px 0 10px }
+.columns { display: grid; grid-template-columns: 46% 1fr; text-align: left; align-items: stretch; gap: 10px }
+.columns p { padding-left: 10px; border-left: 1px solid #8e806a; font-size: 16px; line-height: 1.18; hyphens: auto }
+.columns p::first-letter { float: left; font-size: 34px; font-weight: bold; line-height: .94; margin-right: 3px }
+.columns img,.headline img { width: 100%; height: 100%; min-height: 86px; object-fit: cover; border: 1px solid; filter: sepia(.42) saturate(.78) contrast(1.12); mix-blend-mode: multiply }
+.byline { margin-top: 8px; text-align: left; font-style: italic }
+.paper .choice { border: 0; border-bottom: 1px solid #968569; color: inherit; background: transparent; text-align: left; padding: 4px 6px 9px; width: 100%; box-shadow: none; gap: 10px }
+.paper .choice.active { box-shadow: inset 4px 0 #a22b21; background: #bb813225; color: #70251c; padding-left: 12px }
+.choice img { width: 22%; max-width: 86px; filter: sepia(.45); mix-blend-mode: multiply }
+.choice strong { font-size: 18px }
+.choice small { font: 15px 'PT Sans',sans-serif }
+.paper .primary { color: #fff6d9; background: #832e23; border-color: #551d19; box-shadow: inset 0 0 0 2px #bb7052,0 3px #471e1a; font-family: 'PT Sans',sans-serif }
 .paper > img { width: 96px; margin: auto }
-.headline img { width: 100%; max-height: 190px; object-fit: cover; margin-bottom: 12px }
-.headline h2 { font-family: Georgia,serif; font-size: 21px }
+.headline img { height: auto; max-height: 190px }
+.projection { border-block: 1px solid; padding: 8px 0; font: 16px 'PT Sans',sans-serif }
+.opposition { display: flex; align-items: center; gap: 12px }
+.opposition img { width: 38px }
+.opposition div { flex: 1 }
+.opposition progress { accent-color: #f29b54; display: block; margin: 3px 0 }
+.opposition small { color: #cbd3df }
 .row { justify-content: space-between }
 .row button,.row label { flex: 1; min-width: 0 }
 label { display: block; font-weight: bold; text-align: left }
@@ -58,17 +81,19 @@ progress { width: 100%; accent-color: #78d79e; height: 10px }
 .mine small { left: 0; top: 0; bottom: auto; translate: -14% -16%; background: #32ffd0; color: #083634; outline: 2px solid #063d38; font-size: clamp(12px,2.6cqw,21px) }
 .resident,.event-pin { position: absolute; pointer-events: none; width: 3.4483%; aspect-ratio: 1; translate: -50% -80%; image-rendering: pixelated }
 .resident { background-size: 400% 1800%; animation: citizen 0.7s steps(4) infinite }
-.walker { animation: citizen 0.7s steps(4) infinite, stroll 9s linear infinite alternate }
+.streets { position: absolute; inset: 0; pointer-events: none; overflow: hidden }
+.streets .resident { top: 0; left: 0; will-change: transform }
+.building { animation: operate 1.5s steps(4) infinite }
+@keyframes operate { to { background-position-x: 133.3333% } }
 .crowd { width: 4.1% }
 .event-pin { width: 5%; filter: drop-shadow(0 2px 1px #222); animation: signal 0.85s ease-in-out infinite alternate }
 .city-event { display: flex; align-items: center; gap: 10px; background: #182338; padding: 8px 12px; border-left: 4px solid #ffae54 }
 .city-event img { width: 30px }
 .city-event strong { color: #ffd875 }
 @keyframes citizen { to { background-position-x: 133.3333% } }
-@keyframes stroll { to { transform: translate(var(--distance),300%) } }
 @keyframes signal { to { transform: translateY(-25%) } }
 @media (prefers-reduced-motion: reduce) {
-  .resident,.event-pin { animation: none }
+  .resident,.event-pin,.building { animation: none }
 }
 .deal { justify-content: space-between; min-height: 60px }
 .deal strong { color: #ffda89 }
@@ -83,7 +108,8 @@ footer strong { margin: 4px 0 }
   .stat strong,.deal button.primary { font-size: 17px }
   header img,.stat img { width: 30px }
   .paper { gap: 10px }
-  .choice img { max-width: 92px }
+  .columns { grid-template-columns: 40% 1fr }
+  .columns p { font-size: 15px }
   .market { grid-row: 1; gap: 9px }
   .market h2 { font-size: 20px }
   .map-tools strong { font-size: 14px }

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { content } from '../src/content';
-import { buy, income, newTown, price, printIssue, properties, search } from '../src/sim/ownership';
+import { buy, forecast, income, newTown, price, printIssue, properties, search } from '../src/sim/ownership';
 
 const lots = properties(content);
 
@@ -31,7 +31,7 @@ it('finds stories for every business and allows buying the whole town after coll
     printIssue(town, lots, content, 0);
   });
   town.focus = { kind: 'conflict', readers: 'workers', against: 'youth' };
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 50 && town.decline < 100; i++) {
     search(town, lots, content);
     expect(town.story?.conflict).toEqual(['youth', 'workers']);
     printIssue(town, lots, content, 2);
@@ -46,4 +46,29 @@ it('finds stories for every business and allows buying the whole town after coll
   expect(town.owned).toHaveLength(lots.length);
   search(town, lots, content);
   expect(town.story).toBeUndefined();
+});
+
+it('applies resistance to the next negative issue and lets calm coverage ease it', () => {
+  const town = newTown(lots);
+  town.focus = { kind: 'hunt', lot: 0 };
+  search(town, lots, content);
+  const first = forecast(town, lots, content, 2);
+  printIssue(town, lots, content, 2);
+  expect(town.resistance).toBe(first.resistance);
+  expect(town.resistance).toBeGreaterThan(0);
+  town.resistance = 60;
+  search(town, lots, content);
+  const next = forecast(town, lots, content, 2);
+  expect(next.discount).toBeLessThan(first.discount);
+  expect(next.decline).toBeLessThan(first.decline);
+  expect(next.boycott).toBeGreaterThan(0);
+  printIssue(town, lots, content, 2);
+  expect(town.last?.sales).toBe(next.sales);
+  expect(town.damage[0]).toBe(first.discount + next.discount);
+  town.focus = { kind: 'city' };
+  search(town, lots, content);
+  town.story!.templateId = 'festival';
+  const calm = forecast(town, lots, content, 0);
+  expect(calm.boycott).toBe(0);
+  expect(calm.resistance).toBeLessThan(town.resistance);
 });

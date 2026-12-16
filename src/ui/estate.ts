@@ -5,7 +5,7 @@ import { chooseLang } from '../lang';
 import { versionLabel } from '../version';
 import { storyTitle, type CardInstance, type Content } from '../sim';
 import { buy, forecast, income, newTown, price, printIssue, properties, search, type Focus, type Town } from '../sim/ownership';
-import { cityEvent, cityMap, landscape } from './estateCity';
+import { cityEvent, cityMap, landscape, streetLife } from './estateCity';
 import { h, select } from './dom';
 import { initAnalytics, setAnalytics, track } from './analytics';
 import { loadSettings, saveSettings } from './settings';
@@ -30,7 +30,7 @@ export async function mountEstate(root: HTMLElement, c: Content) {
     const saved = localStorage.getItem(key);
     if (saved) {
       const data: Town = JSON.parse(saved);
-      if (data.damage.length === lots.length && data.owned.every(id => lots[id])) town = data;
+      if (data.damage.length === lots.length && data.owned.every(id => lots[id])) town = { ...town, ...data };
     }
   } catch {
     storageError = true;
@@ -53,8 +53,10 @@ export async function mountEstate(root: HTMLElement, c: Content) {
   function editor() {
     const focus = town.focus;
     const paper = h('section', { class: 'paper' },
+      h('div', { class: 'edition' }, h('span', {}, tr('Выпуск № {0}', town.day)),
+        h('span', {}, tr('Ежедневная газета')), h('span', {}, money(2))),
       h('div', { class: 'mast' }, tr('Городской вестник')),
-      h('small', { class: 'edition' }, tr('Выпуск № {0}', town.day), '  •  ', tr('Доверие {0}%', town.trust)));
+      h('div', { class: 'folio' }, tr('Доверие {0}%', town.trust), h('b', {}, tr('Сопротивление {0}%', town.resistance))));
     if (won()) {
       paper.append(art('ui/governor'), h('h2', {}, tr('Весь город ваш!')),
         h('p', {}, tr('Вы скупили все участки за {0} выпусков.', town.day - 1)), restart());
@@ -66,12 +68,17 @@ export async function mountEstate(root: HTMLElement, c: Content) {
         spin = level;
         draw();
       }, spin === level ? 'active' : '');
-      paper.append(h('h3', {}, tr('Подача новости')),
+      paper.append(h('h3', { class: 'kicker' }, tr('Главная новость')),
         h('div', { class: 'headline' }, picture(town.story),
           h('h2', {}, storyTitle(c, town.story, spin))),
+        h('h3', { class: 'kicker' }, tr('Подача новости')),
         h('div', { class: 'row' }, framing(0, tr('Как есть')), framing(2, tr('Раздуть'))),
         h('p', {}, tr('Продажи {0} экз. • Доверие {1}% • Упадок +{2}', preview.copies, preview.trust, preview.decline)));
-      if (focus.kind === 'hunt') paper.append(h('p', {}, tr('Цель — {0}', lots[focus.lot].name)));
+      paper.append(h('div', { class: 'projection' },
+        tr('После печати сопротивление составит {0}%', preview.resistance),
+        preview.blocked > 0 && h('strong', {}, tr('Город сдержит упадок на {0} п.', preview.blocked)),
+        preview.boycott > 0 && h('strong', {}, tr('Бойкот сократит продажи на {0} экз.', preview.boycott))));
+      if (focus.kind === 'hunt') paper.append(h('p', {}, tr('{0} · скидка +{1} п.', lots[focus.lot].name, preview.discount)));
       paper.append(action(tr('В печать · +{0}', money(preview.sales + preview.rent)), () => {
         printIssue(town, lots, c, spin);
         track('turn_end', { kind: 'estate', day: town.day - 1, spin, focus: focus.kind });
@@ -90,7 +97,17 @@ export async function mountEstate(root: HTMLElement, c: Content) {
         onclick: () => { if (focus.kind !== value.kind) changeFocus(value); } }, art('news/' + icon),
         h('span', {}, h('strong', {}, title), h('small', {}, caption)));
     const targets = lots.flatMap((lot, id) => lot.type === 'home' ? [] : [{ value: String(id), label: lot.name }]);
-    paper.append(h('h2', {}, tr('Что ищем сегодня?')),
+    const last = town.last;
+    const event = cityEvent(town, lots, c);
+    paper.append(h('article', { class: 'front' },
+      h('div', { class: 'kicker' }, last ? tr('Вчера на первой полосе') : tr('Деловая хроника')),
+      h('h2', {}, last ? storyTitle(c, last.story, last.spin) : tr('Город выставили на продажу')),
+      h('div', { class: 'columns' },
+        last ? picture(last.story) : art('news/cityhall_meeting'),
+        h('p', {}, event ? event.location + '. ' + event.text + '.' :
+          tr('На торги вышли дома, магазины и завод. Редакция планирует выкупить весь город на доходы от газеты и аренды.'))),
+      last && h('div', { class: 'byline' }, tr('Продано {0} экз. • Выручка {1}', last.sales / 2, money(last.sales)))) ,
+      h('h2', { class: 'kicker' }, tr('Что ищем сегодня?')),
       choice({ kind: 'city' }, 'festival', tr('Новости города'), tr('События и жизнь горожан')),
       choice({ kind: 'hunt', lot: Number(targets[0].value) }, 'factory_accident', tr('Травля'), tr('Снизить цену конкретного объекта')),
       choice({ kind: 'conflict', readers: c.groups[0].id, against: c.groups[1].id },
@@ -120,7 +137,7 @@ export async function mountEstate(root: HTMLElement, c: Content) {
     const cost = price(town, lots, selected);
     const owned = town.owned.includes(selected);
     const event = cityEvent(town, lots, c);
-    const map = cityMap(ground, town, lots, c, event, id => {
+    const map = cityMap(ground, town, lots, c, streets, event, id => {
       const item = lots[id];
       const mine = town.owned.includes(id);
       const label = mine ? tr('Куплено') : money(price(town, lots, id));
@@ -147,8 +164,15 @@ export async function mountEstate(root: HTMLElement, c: Content) {
       h('div', { class: 'row map-tools' }, h('strong', {}, tr('✓ Моя недвижимость')),
         action(tr('Цены'), () => { showPrices = !showPrices; draw(); }, showPrices ? 'active' : '')),
       map,
+      h('div', { class: 'opposition' }, art('ui/residents'),
+        h('div', {}, h('strong', {}, tr('Сопротивление {0}%', town.resistance)),
+          h('progress', { max: 100, value: town.resistance }),
+          h('small', {}, town.resistance >= 50
+            ? tr('Бойкот. Негативный выпуск купит на четверть меньше читателей.')
+            : tr('Горожане сопротивляются негативу. С 50% начинается бойкот.')))),
       event && h('div', { class: 'city-event', role: 'status' }, art('fx/' + event.icon),
-        h('div', {}, h('strong', {}, event.location), h('small', {}, event.text))),
+        h('div', {}, h('strong', {}, event.location), h('small', {}, event.text),
+          !!town.last?.blocked && h('small', {}, tr('Город предотвратил {0} п. упадка', town.last.blocked)))),
       h('div', { class: 'deal' }, h('div', {}, h('strong', {}, lot.name),
         h('small', {}, lot.type === 'home' ? tr('Аренда') : tr('Доход'), ' +', money(lot.income), tr(' за выпуск')),
         !owned && cost > town.cash && h('small', {}, tr('Не хватает {0}', money(cost - town.cash)))), purchase));
@@ -177,6 +201,7 @@ export async function mountEstate(root: HTMLElement, c: Content) {
       h('p', {}, tr('Выберите тему, найдите новость и решите, как её подать. Сенсации продаются лучше, но снижают доверие и будущий тираж. Факты возвращают доверие.')),
       h('p', {}, tr('Упадок даёт скидку до 70%. Травля даёт дополнительную скидку до 50%. В конфликте вторая группа становится героем обвинений. Срока нет.')),
       h('p', {}, tr('Бирюзовые флажки отмечают ваши здания. Золотая рамка показывает выбор. После печати значок над улицей указывает место события.')),
+      h('p', {}, tr('Негатив повышает сопротивление на 10 пунктов, сенсация на 20, максимум до 80%. Оно ослабляет упадок и скидку от травли. При 50% и выше негатив теряет четверть продаж. Спокойная городская новость без искажений снижает сопротивление на 25 пунктов.')),
       restart(), action(settings.analytics ? tr('Статистика включена') : tr('Статистика отключена'), () => {
         settings.analytics = !settings.analytics;
         saveSettings(settings);
@@ -200,6 +225,7 @@ export async function mountEstate(root: HTMLElement, c: Content) {
   const [ground] = await Promise.all([
     landscape(), preloadImages([...new Set(lots.map(lot => houseArt(lot.type)))], bootProgress),
   ]);
+  const streets = streetLife(c);
   draw();
   bootDone();
 }

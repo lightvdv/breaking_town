@@ -1106,5 +1106,13 @@
  "Скидка на землю": "Land discount",
  "Сохранение недоступно": "Unable to save",
  "Итоги выпуска № {0}": "Issue No. {0} results",
- "Газета +{0} • Недвижимость +{1} • Упадок +{2}": "Sales +{0} • Property +{1} • Decline +{2}"
+ "Газета +{0} • Недвижимость +{1} • Упадок +{2}": "Sales +{0} • Property +{1} • Decline +{2}",
+ "✓ Моя недвижимость": "✓ My properties",
+ "Цены": "Prices",
+ "Бирюзовые флажки отмечают ваши здания. Золотая рамка показывает выбор. После печати значок над улицей указывает место события.": "Turquoise flags mark your properties. The gold outline shows your selection. After printing, look for the street icon to locate the event.",
+ "Центральная площадь": "Central square",
+ "Спорят две группы — {0} и {1}": "Two groups are arguing — {0} and {1}",
+ "Жители протестуют. Скидка на объект {0}%": "Residents are protesting. Property discount {0}%",
+ "Сенсация встревожила горожан": "The sensational story alarmed residents",
+ "Горожане обсуждают свежий выпуск": "Residents are discussing the latest issue"
 }

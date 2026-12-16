@@ -1,6 +1,6 @@
 * { box-sizing: border-box }
 body { color: #ffedc3; font: 17px/1.25 'PT Sans', sans-serif; background-image: linear-gradient(135deg,#24344d,#171628 70%) !important; min-height: 100vh }
-#app { max-width: 1160px; margin: auto; padding: 16px }
+#app { max-width: 1360px; margin: auto; padding: 16px }
 img { image-rendering: pixelated; object-fit: contain; display: block }
 h1,h2,h3,p { margin: 0 }
 h1 { font-size: clamp(20px,4vw,32px); margin-right: auto; text-shadow: 2px 3px #111320 }
@@ -25,7 +25,7 @@ details p,details button { margin: 12px 4px 12px 0 }
 .stat,.market,footer { border: 3px solid #101625; background: #293650; box-shadow: inset 0 0 0 2px #485875,0 4px #121423; padding: 12px }
 .stat strong { color: #ffd371; font-size: 21px; font-variant-numeric: tabular-nums }
 .stat small,footer small { color: #bbccdb }
-main { grid-template-columns: 42fr 58fr; align-items: start }
+main { grid-template-columns: 36fr 64fr; align-items: start }
 .paper,.market { padding: clamp(12px,2vw,22px); display: grid; gap: 13px; min-width: 0 }
 .paper { background: repeating-linear-gradient(0deg,#65452906 0 1px,transparent 1px 4px),#f7e3b7; color: #332333; border: 3px solid #171728; box-shadow: inset 0 0 0 5px #e4c78f,0 5px #8c5d44,0 8px #141422; text-align: center }
 .mast { font: bold clamp(24px,3vw,38px)/1.2 Georgia,serif; border-block: 4px double; padding: 4px 0 }
@@ -43,15 +43,33 @@ label { display: block; font-weight: bold; text-align: left }
 select { width: 100%; margin-top: 4px; padding-inline: 4px }
 .market b { color: #ffcf6f; font-size: 21px }
 progress { width: 100%; accent-color: #78d79e; height: 10px }
-.map { display: grid; grid-template-columns: repeat(5,1fr); gap: clamp(5px,1vw,11px); padding: 8px; border: 3px solid #181e31; background: repeating-linear-gradient(45deg,#495368 0 4px,#515a70 4px 8px) }
-.lot,.park { position: relative; aspect-ratio: 1.15; min-width: 0; padding: 0; background: #658559; border: 2px solid #334454; box-shadow: inset 0 -4px #456450,0 2px #232739 }
-.lot:hover,.lot.selected { outline: 3px solid #ffce64; z-index: 1; background: #b49d59 }
-.building { position: absolute; bottom: 9%; width: 94%; left: 3%; aspect-ratio: 1; image-rendering: pixelated; background-repeat: no-repeat }
-.lot small { position: absolute; bottom: -3px; right: -2px; padding: 1px 5px; font: bold 14px monospace; background: #1b2339; color: #ffdf84 }
-.mine { background: #39877b }
-.mine small { background: #144c4d; color: #99ffb4 }
-.park { display: grid; place-items: center; background: #49735c }
-.park img { width: 90% }
+.map-tools strong { color: #62ffd7; font-size: 16px }
+.map-tools button { flex: none; padding: 4px 14px }
+.map { position: relative; aspect-ratio: 928 / 544; isolation: isolate; background: #658559; outline: 3px solid #141b30; container-type: inline-size }
+.map canvas { display: block; width: 100%; image-rendering: pixelated }
+.lot { position: absolute; width: 10%; aspect-ratio: 1; padding: 0; translate: -50% -73%; border: none; background: transparent; box-shadow: none }
+.building { position: absolute; inset: 0; image-rendering: pixelated; background-repeat: no-repeat }
+.lot:hover .building { filter: brightness(1.25) }
+.lot::before { content: ''; position: absolute; inset: 44% -5% -1%; clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%) }
+.mine::before { background: #00ffb3 }
+.mine .building { filter: drop-shadow(2px 0 #26ffcc) drop-shadow(-2px 0 #26ffcc) drop-shadow(0 -2px #26ffcc) }
+.lot.selected { outline: 3px solid #ffcf42; box-shadow: 0 0 0 5px #653826; border-radius: 4px }
+.lot small { position: absolute; bottom: -2px; left: 50%; translate: -50% 0; padding: 1px 4px; font: bold clamp(10px,2cqw,15px) monospace; background: #1b2339; color: #ffdf84 }
+.mine small { left: 0; top: 0; bottom: auto; translate: -14% -16%; background: #32ffd0; color: #083634; outline: 2px solid #063d38; font-size: clamp(12px,2.6cqw,21px) }
+.resident,.event-pin { position: absolute; pointer-events: none; width: 3.4483%; aspect-ratio: 1; translate: -50% -80%; image-rendering: pixelated }
+.resident { background-size: 400% 1800%; animation: citizen 0.7s steps(4) infinite }
+.walker { animation: citizen 0.7s steps(4) infinite, stroll 9s linear infinite alternate }
+.crowd { width: 4.1% }
+.event-pin { width: 5%; filter: drop-shadow(0 2px 1px #222); animation: signal 0.85s ease-in-out infinite alternate }
+.city-event { display: flex; align-items: center; gap: 10px; background: #182338; padding: 8px 12px; border-left: 4px solid #ffae54 }
+.city-event img { width: 30px }
+.city-event strong { color: #ffd875 }
+@keyframes citizen { to { background-position-x: 133.3333% } }
+@keyframes stroll { to { transform: translate(var(--distance),300%) } }
+@keyframes signal { to { transform: translateY(-25%) } }
+@media (prefers-reduced-motion: reduce) {
+  .resident,.event-pin { animation: none }
+}
 .deal { justify-content: space-between; min-height: 60px }
 .deal strong { color: #ffda89 }
 footer { margin-top: 18px }
@@ -66,8 +84,13 @@ footer strong { margin: 4px 0 }
   header img,.stat img { width: 30px }
   .paper { gap: 10px }
   .choice img { max-width: 92px }
-  .map { padding: 4px }
-  .lot small { font-size: 12px; padding: 0 2px }
+  .market { grid-row: 1; gap: 9px }
+  .market h2 { font-size: 20px }
+  .map-tools strong { font-size: 14px }
+  .mine small { padding: 0 2px }
+  .lot.selected { outline-width: 2px; box-shadow: 0 0 0 3px #653826 }
+  .lot { min-width: 23px }
+  .map-tools button { font-size: 14px }
   footer img { width: 24% }
   header { gap: 6px }
   summary,small { font-size: 14px }

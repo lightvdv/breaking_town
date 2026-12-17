@@ -1131,5 +1131,18 @@
  "Город предотвратил {0} п. упадка": "Residents prevented {0} points of decline",
  "Негатив повышает сопротивление на 10 пунктов, сенсация на 20, максимум до 80%. Оно ослабляет упадок и скидку от травли. При 50% и выше негатив теряет четверть продаж. Спокойная городская новость без искажений снижает сопротивление на 25 пунктов.": "Negative coverage raises resistance by 10 points, sensationalism by 20, up to 80%. This limits decline and targeted discounts. At 50% or more, negative stories lose a quarter of sales. A calm local story told straight lowers resistance by 25 points.",
  "Бойкот газеты. Не продано {0} экз.": "Newspaper boycott. Unsold copies: {0}",
- "Жители успокаиваются": "Residents are calming down"
+ "Жители успокаиваются": "Residents are calming down",
+ "Выбрать другую новость": "Choose the other story",
+ "Продажи {0} экз. • Упадок +{1}": "Sales: {0} copies • Decline +{1}",
+ "После печати — ещё −20% на объект «{0}»": "After printing: extra 20% off {0}",
+ "Здания": "Buildings",
+ "Обзор": "Overview",
+ "До следующей печати · {0} −20% · {1}": "Until the next issue · {0} −20% · {1}",
+ "Сравните две новости и выберите одну. Негативный выпуск о здании даёт ещё 20% скидки на него до следующей печати. В разделе «Здания» можно выбрать любой объект, в разделе «Город» — двигать карту и менять масштаб.": "Compare two stories and pick one. Negative coverage of a property gives an extra 20% off until the next issue. Select a property under Buildings or pan and zoom under Town.",
+ "Цель — купить все 22 здания": "Goal: buy all 22 properties",
+ "Сравните заголовки, выберите подачу и нажмите «В печать».": "Compare headlines, choose your angle and press Print.",
+ "Выберите дом в разделе «Здания» и купите его. За каждый выпуск вы получите аренду.": "Select a home under Buildings and buy it. Collect rent with each issue.",
+ "Выберите тему и нажмите «Искать новости». Продажи газеты и аренда оплатят следующую покупку.": "Pick a topic and press Find news. Sales and rent fund your next purchase.",
+ "К зданиям": "Buildings",
+ "К газете": "Newspaper"
 }

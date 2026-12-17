@@ -67,7 +67,45 @@ select { width: 100%; margin-top: 4px; padding-inline: 4px }
 .market b { color: #ffcf6f; font-size: 21px }
 progress { width: 100%; accent-color: #78d79e; height: 10px }
 .map-tools strong { color: #62ffd7; font-size: 16px }
-.map-tools button { flex: none; padding: 4px 14px }
+.map-tools { justify-content: flex-start; flex-wrap: wrap; gap: 7px }
+.map-tools button { flex: none; padding: 6px 13px }
+.map-tools button:nth-child(2) { margin-right: auto }
+.first-steps { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 10px 15px; background: #28354d; border-left: 4px solid #ffcc71 }
+.first-steps strong { color: #ffda89; flex-shrink: 0 }
+.first-steps button { white-space: nowrap; margin-left: auto }
+.city-frame { position: relative; min-width: 0 }
+.live-city { width: 100%; aspect-ratio: 1.72; background: #141d30; overflow: hidden; border: 2px solid #12192a }
+.live-city.preparing { position: fixed; top: 0; left: -2000px; width: 720px; pointer-events: none }
+.live-city canvas { display: block; touch-action: none; image-rendering: pixelated }
+.skip-city { position: absolute; right: 6px; bottom: 8px }
+.catalog { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 7px }
+.catalog .lot { position: relative; width: 100%; translate: none; aspect-ratio: .92; padding: 0; border: 2px solid #506782; background: #19283b }
+.catalog .building { inset: 0 17% auto; aspect-ratio: 1 }
+.catalog .lot span { position: absolute; left: 1px; right: 1px; bottom: 3px; font: bold 14px/1.05 'PT Sans',sans-serif; overflow-wrap: anywhere }
+.catalog .lot small { top: 1px; bottom: auto; font: bold 14px 'PT Sans',sans-serif }
+.catalog .mine { border-color: #26ffcc; background: #144540 }
+.catalog .mine::before { display: none }
+.catalog .discount small { background: #a13624; color: white }
+.catalog .lot.selected { outline: 2px solid #ffcf42 }
+.other-story { background: #ead6a8; box-shadow: none; color: #30251f; display: flex; align-items: center; text-align: left; gap: 10px; border: 1px dashed #7b6244; padding: 7px }
+.other-story img { width: 24% }
+.other-story b,.sale-text { color: #8c3022 }
+.offer-link { background: #793728; color: #ffebac; padding: 7px }
+@media(max-width:1060px) {
+  .catalog { grid-template-columns: repeat(5,minmax(0,1fr)) }
+  .first-steps { flex-wrap: wrap; gap: 7px }
+}
+@media(max-width:580px) {
+  .first-steps { display: grid; grid-template-columns: 1fr auto; font-size: 15px }
+  .first-steps span { grid-column: 1/-1 }
+  .first-steps button { grid-row: 1; grid-column: 2; padding: 5px }
+  .catalog { grid-template-columns: repeat(4,minmax(0,1fr)) }
+  .catalog .lot { aspect-ratio: auto; min-height: 94px }
+  .catalog .lot span { font-size: 13px }
+  .live-city { aspect-ratio: 1.25 }
+  .map-tools { gap: 4px }
+  .market .map-tools button { padding: 7px 6px }
+}
 .map { position: relative; aspect-ratio: 928 / 544; isolation: isolate; background: #658559; outline: 3px solid #141b30; container-type: inline-size }
 .map canvas { display: block; width: 100%; image-rendering: pixelated }
 .lot { position: absolute; width: 10%; aspect-ratio: 1; padding: 0; translate: -50% -73%; border: none; background: transparent; box-shadow: none }

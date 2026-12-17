@@ -1,5 +1,5 @@
 import { ASSET_BASE } from '../assets';
-import { AnimatedSprite, Application, Container, Sprite, Texture, type Spritesheet } from 'pixi.js';
+import { AnimatedSprite, Application, Container, Graphics, Sprite, Texture, type Spritesheet } from 'pixi.js';
 import { edgeOf, EDGE_DEPTH, lotGrass, parkDecor, worldDecor, worldGround } from './looks';
 import { isRoadTile, townOf, type Building, type Content, type GameState, type Highlight, type Reaction, type Resident } from '../sim';
 import { loadArt, loadLooks, type ArtAssets } from './assets';
@@ -100,6 +100,52 @@ export class CityScene {
   private offMap: Pt = { x: -2, y: 0 };
   private mapKey = '';
   private zoomLevel = 0;
+  private propertyMarks?: Graphics;
+  private selectProperty?: (id: number) => void;
+
+  resizeHost(): void {
+    this.app.resize();
+    this.layout();
+  }
+
+  enableProperties(select: (id: number) => void): void {
+    this.selectProperty = select;
+    this.propertyMarks = this.overlay.addChild(new Graphics());
+    for (const [id, sprite] of this.buildingSprites) {
+      sprite.cursor = 'pointer';
+      sprite.on('pointertap', () => {
+        if (!this.camera && !this.dragged) this.selectProperty?.(id);
+      });
+    }
+    this.resetView();
+  }
+
+  markProperties(owned: number[], selected: number, offer?: number): void {
+    const marks = this.propertyMarks;
+    if (!marks) return;
+    marks.clear();
+    for (const b of this.state.buildings) {
+      const sprite = this.buildingSprites.get(b.id)!;
+      const mine = owned.includes(b.id);
+      const p = screenOf(b.x + (b.size - 1) / 2, b.y + (b.size - 1) / 2);
+      const w = HALF_W * b.size;
+      const h = HALF_H * b.size;
+      if (b.id === selected || mine || b.id === offer) {
+        const color = b.id === selected ? 0xffd347 : mine ? 0x26ffcc : 0xff855e;
+        marks.poly([p.x - w, p.y, p.x, p.y - h, p.x + w, p.y, p.x, p.y + h])
+          .stroke({ width: 3, color });
+      }
+      if (mine) {
+        const x = sprite.x - 9;
+        const y = sprite.y - b.size * 46;
+        marks.rect(x, y, 19, 16).fill(0x32ffd0).stroke({ width: 2, color: 0x123536 });
+        marks.moveTo(x + 4, y + 8).lineTo(x + 8, y + 12).lineTo(x + 15, y + 4)
+          .stroke({ width: 3, color: 0x123536 });
+      }
+    }
+  }
+
+  private dragged = false;
   private pan = { x: 0, y: 0 };
   private bounds = { minX: 0, minY: 0, w: 1, h: 1 };
   // Cutscene: a camera that overrides the player's view, actors and pulsing icons.
@@ -702,7 +748,8 @@ export class CityScene {
     const fit = this.fitZoom();
     const level = this.zoomLevel || this.defaultLevel();
     // A phone where even ×1 does not fit starts at twice the fitting size.
-    const scale = fit < 1 && !this.zoomLevel ? (2 * fit) / dpr : level / dpr;
+    const scale = this.selectProperty && !this.zoomLevel ? fit / dpr
+      : fit < 1 && !this.zoomLevel ? (2 * fit) / dpr : level / dpr;
     const { width, height } = this.app.screen;
     this.world.scale.set(scale);
     const x = (width - this.bounds.w * scale) / 2 - this.bounds.minX * scale + this.pan.x;
@@ -717,6 +764,12 @@ export class CityScene {
 
   zoomBy(delta: number): void {
     const fit = this.fitZoom();
+    if (this.selectProperty) {
+      this.zoomLevel = Math.max(fit, Math.min(Math.max(6, fit), (this.zoomLevel || fit) + delta * fit * 0.5));
+      if (this.zoomLevel === fit) this.resetView();
+      else this.layout();
+      return;
+    }
     const current = this.zoomLevel || (fit < 1 ? Math.max(1, Math.round(2 * fit)) : this.defaultLevel());
     this.zoomLevel = Math.max(1, Math.min(6, current + delta));
     this.layout();
@@ -732,11 +785,13 @@ export class CityScene {
     const canvas = this.app.canvas;
     let drag: { x: number; y: number; panX: number; panY: number } | null = null;
     canvas.addEventListener('pointerdown', (e) => {
+      this.dragged = false;
       drag = { x: e.clientX, y: e.clientY, panX: this.pan.x, panY: this.pan.y };
       canvas.setPointerCapture(e.pointerId);
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!drag) return;
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) this.dragged = true;
       this.pan = { x: drag.panX + e.clientX - drag.x, y: drag.panY + e.clientY - drag.y };
       this.layout();
     });

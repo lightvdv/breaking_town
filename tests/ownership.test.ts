@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { content } from '../src/content';
-import { buy, forecast, income, newTown, price, printIssue, properties, search } from '../src/sim/ownership';
+import { buy, forecast, income, newTown, price, printIssue, properties, search, switchStory } from '../src/sim/ownership';
 
 const lots = properties(content);
 
@@ -71,4 +71,27 @@ it('applies resistance to the next negative issue and lets calm coverage ease it
   const calm = forecast(town, lots, content, 0);
   expect(calm.boycott).toBe(0);
   expect(calm.resistance).toBeLessThan(town.resistance);
+});
+
+it('offers two different leads and expires a local sale at the next printing', () => {
+  const town = newTown(lots);
+  town.focus = { kind: 'hunt', lot: 0 };
+  search(town, lots, content);
+  const first = town.story!;
+  expect(town.alternative).toBeDefined();
+  switchStory(town);
+  expect(town.story!.templateId).not.toBe(first.templateId);
+  expect(town.alternative).toEqual(first);
+  expect(forecast(town, lots, content, 2).offer).toBe(0);
+  printIssue(town, lots, content, 2);
+  expect(town.alternative).toBeUndefined();
+  expect(town.offer).toBe(0);
+  expect(price(town, lots, 0)).toBeLessThan(price({ ...town, offer: undefined }, lots, 0));
+  town.focus = { kind: 'city' };
+  search(town, lots, content);
+  expect(town.offer).toBe(0);
+  if (forecast(town, lots, content, 0).negative) switchStory(town);
+  expect(forecast(town, lots, content, 0).negative).toBe(false);
+  printIssue(town, lots, content, 0);
+  expect(town.offer).toBeUndefined();
 });

@@ -1,7 +1,7 @@
 import { ASSET_BASE } from '../assets';
 import { tr } from '../i18n';
-import type { BuildingType, Content } from '../sim/types';
-import type { Lot, Town } from '../sim/ownership';
+import type { Content } from '../sim/types';
+import { storySite, type Lot, type Town } from '../sim/ownership';
 import { h } from './dom';
 
 const width = 928;
@@ -61,18 +61,11 @@ export async function landscape() {
   return canvas;
 }
 
-const conflictSites: Record<string, BuildingType> = {
-  conflict_shop_fight: 'shop', conflict_bar_brawl: 'entertainment', conflict_graffiti: 'home',
-  conflict_hospital_queue: 'hospital', conflict_factory_gate: 'factory', conflict_hall_meeting: 'cityHall',
-};
 
 export function cityEvent(town: Town, lots: Lot[], c: Content) {
   if (!town.last) return;
   const { story, spin } = town.last;
-  const template = c.cards.find(card => card.id === story.templateId);
-  const site = template?.requires ?? conflictSites[story.templateId];
-  const candidates = lots.flatMap((lot, id) => lot.type === site ? [id] : []);
-  const id = story.building ?? (candidates.length ? candidates[story.uid % candidates.length] : undefined);
+  const id = storySite(story, lots, c);
   const location = id === undefined ? tr('Центральная площадь') : lots[id].name;
   if (town.last.boycott) {
     return { id, location, row: 9, icon: 'doubted', text: tr('Бойкот газеты. Не продано {0} экз.', town.last.boycott) };
@@ -129,7 +122,7 @@ export function streetLife(c: Content) {
   let started = 0;
   let previous = -100;
   function frame(now: number) {
-    if (!layer.isConnected) return;
+    if (!layer.isConnected) { running = false; return; }
     requestAnimationFrame(frame);
     if (now - previous < (reduced.matches ? 500 : 40)) return;
     previous = now;
@@ -161,8 +154,12 @@ export function streetLife(c: Content) {
     });
   }
 
-  requestAnimationFrame(frame);
+  let running = false;
   return (state: Town, row: number, x: number, y: number) => {
+    if (!running) {
+      running = true;
+      requestAnimationFrame(frame);
+    }
     destination = project(x, y);
     decline = state.decline;
     if (issue !== state.day) {
